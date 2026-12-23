@@ -1,23 +1,35 @@
-# MyCareOS upgrade: progress
+# MyCareOS version 3: progress
 
-The master prompt was pasted into Claude Code on 2026-12-23. It is not saved in the repo yet; see the open questions below.
-Order of work: Part A (UI) → B (architecture map) → C (features) → D (backend + contract) → E (showcase).
+The brief is in `docs/claude/START-PROMPT.md` and `docs/claude/MASTER-PROMPT.md` (MASTER wins). Both were extracted from `MyCareOS_Version_3.pdf` on 2026-12-23, and MASTER-PROMPT section 0 answers the A0 questions.
+Branch: `mycareos-upgrade`. `web/.git` was renamed to `web/.git-old` (starter commit only, no remote) and is ignored.
+The mycareos agents in `.claude/agents/` were created mid-session, so they don't load as agent types yet. Their work runs as general-purpose agents that follow each role file.
 
-## Status
+## Stages
 
-| Phase | State |
-|---|---|
-| A0 Audit | **Done, waiting for go-ahead** |
-| A1 Tokens and fonts | not started |
-| A2 Pixel-match | not started |
-| A3 3D and motion | not started |
-| A4 Clarity pass | not started |
-| A5 Verify | not started |
-| B–E | not started |
+| Stage | State | Notes |
+|---|---|---|
+| 1 Foundation | **Done** (commit "Stage 1") | git, tokens + dark mode (Light / Dark / Match my phone), Figma Button states, tabular numbers, shadows and blur removed, new tabs (Today, Results, Track, Ask, More), side nav, transitions (tabs dissolve 150 ms, push 250 ms), component folders `components/{ui,health,layout,three}`, `features/`, `lib/three/`, Settings page (theme, 3D switch, reduce motion), offline outbox (`lib/offline.ts`), Urgent help page outside the sign-in shell plus a service worker that keeps only `/urgent/` and `/emergency-card/` offline |
+| 2 Data | in progress (backend agent) | migration 002, guidance.py, routes, tests, seed |
+| 3 3D | in progress (3d agent) | tubes.js moved unchanged, dumbbell, day tubes, fallbacks |
+| 4 Core screens | not started | |
+| 5 Help | not started | |
+| 6 Connect | not started | |
+| 7 Finish | not started | |
 
-**Next:** after the go-ahead, start A1.
+### Stage 1 checks (real results)
+- `tsc --noEmit`: pass. `eslint .`: pass. `npm run build` (sample data on): pass, 18 static routes.
+- The designer agent computed the contrast of every text and focus token pair in light and dark (table in `docs/design/figma-notes.md`).
+- Not yet seen in a browser: dark mode. That check is part of the Stage 7 screen review.
+
+### Decisions
+- **Added libraries:** `three@0.187.0` and `@types/three` (required by the brief), `@tanstack/react-query` (allowed for caching and offline logs), and `openapi-typescript` as a dev dependency (`npm run gen:api`).
+- **Focus ring:** stays a 3 px primary outline with a 2 px gap. Figma's lavender ring on white is only 1.57:1, so lavender is used only on coloured areas (`focus-on-colour`).
+- **Urgent help** (`/urgent`) and **Emergency card** (`/emergency-card`) sit outside the signed-in shell so they work with no account and no network.
+- **Dark scrim** `rgb(0 0 0 / .6)`, plus the `card` and `settings` icons, were drawn by the designer agent; they are not in Figma.
 
 ---
+
+## Earlier audit (A0, superseded by MASTER-PROMPT section 0)
 
 ## Stack (detected 2026-12-23)
 

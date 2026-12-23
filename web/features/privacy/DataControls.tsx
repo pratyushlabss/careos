@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, errorText, signOut, USE_SAMPLE } from "@/lib/api";
 import { todayIso } from "@/lib/format";
-import { Button } from "./Button";
-import { Field } from "./Field";
-import { Notice, Sheet } from "./ui";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Notice, Sheet } from "@/components/ui";
 
 /** Export everything as JSON, and delete everything (rows, files and links). Used on Share and Privacy. */
 export function DataControls() {

@@ -69,7 +69,7 @@ export function RangeBar({
         )}
       </div>
       <span
-        className={`absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ground shadow-[0_0_0_1px_var(--color-line)] transition-[left] duration-500 ease-out ${DOT[status]}`}
+        className={`absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ground ring-1 ring-line transition-[left] duration-500 ease-out ${DOT[status]}`}
         style={{ left: `${dot}%` }}
       />
     </div>

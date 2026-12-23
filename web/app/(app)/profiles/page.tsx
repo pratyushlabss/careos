@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/Button";
-import { Checkbox, Field, SelectField } from "@/components/Field";
-import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
+import { Checkbox, Field, SelectField } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
 import { Notice, PageHeader, Rows, Section, Sheet } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { cleanName } from "@/lib/format";

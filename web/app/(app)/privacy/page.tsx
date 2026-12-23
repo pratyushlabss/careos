@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/Button";
-import { DataControls } from "@/components/DataControls";
-import { Icon, type IconName } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
+import { DataControls } from "@/features/privacy/DataControls";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { PageHeader, Section } from "@/components/ui";
 import { USE_SAMPLE } from "@/lib/api";
 

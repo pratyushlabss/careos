@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ErrorState, Loading, NoResults } from "@/components/States";
-import { StatusLabel } from "@/components/StatusLabel";
-import { TrendChart } from "@/components/TrendChart";
+import { ErrorState, Loading, NoResults } from "@/components/ui/States";
+import { StatusLabel } from "@/components/health/StatusLabel";
+import { TrendChart } from "@/components/health/TrendChart";
 import { Chips, PageHeader, Section, Sheet } from "@/components/ui";
-import { Icon } from "@/components/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { featured, summaryLine, trendTitle } from "@/lib/insight";
@@ -53,7 +53,7 @@ export default function TrendsPage() {
       <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-6 [scrollbar-width:none] wide:mx-0 wide:flex-wrap wide:px-0">
         <Chips label="Choose a test" options={options} value={m.code} onChange={choose} className="flex-nowrap wide:flex-wrap" />
         {markers.length > chipCodes.length ? (
-          <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className="min-h-11 shrink-0 rounded-card bg-tint px-3.5 text-small text-primary transition-colors hover:bg-tint-hover">
+          <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className="min-h-11 shrink-0 rounded-card bg-tint px-3.5 text-small text-primary transition-colors hover:bg-lavender">
             More
           </button>
         ) : null}

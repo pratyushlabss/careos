@@ -42,7 +42,7 @@ Spacing 4, 8, 12, 16, 20, 24, 32, 48, 64. Phone: 16 px side margin and bottom na
 - **Tube**: purple cap for HbA1c and blood count, gold for chemistry, grey for glucose. Decorative: `aria-hidden`.
 - **Button**: Primary, Secondary, On colour. At least 48 px tall, one primary button per area.
 - **Field**: label above, help below. Needs fix uses the amber border and says what to do.
-- Focus: 3 px `primary` outline with a 2 px gap; on dark areas use `lavender`. Hover: one step darker. Disabled: `line` background, `muted` text, with the reason written beside it.
+- Focus: 3 px `primary` outline with a 2 px gap; on dark areas use `lavender` (`focus-on-colour` utility). Hover and pressed come from the Figma Button set 2:222 (see figma-notes.md): hover primary-deep or tint, pressed adds lavender or the inner shadow token. Disabled: `line` background, `muted` text, with the reason written beside it.
 - The most serious alert is always first.
 
 ## Marketing page

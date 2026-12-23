@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/Button";
-import { Field } from "@/components/Field";
-import { TubeRack, type RackTube } from "@/components/TubeRack";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { TubeRack, type RackTube } from "@/components/three/TubeRack";
 import { Notice, SampleBadge } from "@/components/ui";
 import { api, errorText, setDemoToken, USE_SAMPLE } from "@/lib/api";
 import { getSupabase, supabaseEnabled } from "@/lib/supabase";
@@ -109,7 +109,7 @@ export default function Landing() {
   return (
     <div className="min-h-dvh bg-lavender text-ink">
       {/* ---------- Top bar ---------- */}
-      <header className="sticky top-0 z-20 bg-lavender/90 backdrop-blur">
+      <header className="sticky top-0 z-20 bg-lavender">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-4 wide:px-12">
           <span className="flex items-center gap-3">
             <span className="text-h2 text-primary-deep">MyCareOS</span>

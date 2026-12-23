@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Button } from "@/components/Button";
-import { Icon, type IconName } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Notice, PageHeader } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { fmtDateLong, todayIso } from "@/lib/format";
@@ -128,8 +128,8 @@ function Choice({ icon, title, sub, tone, onClick }: { icon: IconName; title: st
     <button
       type="button"
       onClick={onClick}
-      className={`group flex min-h-[88px] w-full items-center gap-5 rounded-card px-5 py-4 text-left transition-[background-color,transform] duration-150 active:scale-[0.99] ${
-        tone === "lavender" ? "bg-lavender hover:brightness-[0.97]" : "border border-ink bg-ground hover:bg-tint"
+      className={`group flex min-h-[88px] w-full items-center gap-5 rounded-card px-5 py-4 text-left transition-colors duration-150 active:inset-shadow-pressed ${
+        tone === "lavender" ? "bg-lavender hover:ring-2 hover:ring-inset hover:ring-primary" : "border border-ink bg-ground hover:bg-tint"
       }`}
     >
       <Icon name={icon} size={28} />

@@ -1,5 +1,5 @@
 import type { Status } from "@/lib/types";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "@/components/ui/Icon";
 
 const LOOK: Record<Status, { box: string; icon: IconName; words: string }> = {
   in_range: { box: "bg-good-tint text-good", icon: "check", words: "In range" },

@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { useWaking } from "@/lib/useApi";
-import { ButtonLink, Button } from "./Button";
-import { Icon } from "./Icon";
-import { EmptyTube } from "./Tube";
+import { ButtonLink, Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { EmptyTube } from "@/components/health/Tube";
 
 /** Skeleton rows (Figma Waking server 4:610): 140 x 16, full x 10, 90 x 16, repeated. */
 export function Skeleton({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
@@ -48,7 +48,7 @@ export function WakingBanner() {
   const waking = useWaking();
   if (!waking) return null;
   return (
-    <div role="status" className="no-print fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md animate-rise items-center gap-3 rounded-card bg-ink px-4 py-3 text-small text-ground shadow-lg">
+    <div role="status" className="no-print fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md animate-rise items-center gap-3 rounded-card bg-ink px-4 py-3 text-small text-ground">
       <span className="size-2 animate-shimmer rounded-full bg-lavender" aria-hidden />
       Waking the server. This can take about a minute.
     </div>

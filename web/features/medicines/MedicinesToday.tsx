@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { api, errorText } from "@/lib/api";
 import type { Medicine } from "@/lib/types";
-import { Button } from "./Button";
-import { DoneLabel } from "./StatusLabel";
-import { Notice, Rows } from "./ui";
+import { Button } from "@/components/ui/Button";
+import { DoneLabel } from "@/components/health/StatusLabel";
+import { Notice, Rows } from "@/components/ui";
 
 /** Figma "Medicines today" list (4:401, 5:339): "Mark taken" or a "Taken" label, with 7-day adherence. */
 export function MedicinesToday({ pid, medicines, onChange }: { pid: string; medicines: Medicine[]; onChange: (m: Medicine) => void }) {

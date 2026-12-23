@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
-import { Button } from "@/components/Button";
-import { Field } from "@/components/Field";
-import { Icon } from "@/components/Icon";
-import { ErrorState, Loading } from "@/components/States";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
+import { ErrorState, Loading } from "@/components/ui/States";
 import { Card, Notice, PageHeader, Section } from "@/components/ui";
 import { api, ApiError, errorText } from "@/lib/api";
 import { fmtDateLong, plural, todayIso } from "@/lib/format";
