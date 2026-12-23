@@ -15,6 +15,8 @@
   body {
     overflow-x: clip;
     min-height: 100dvh;
+    /* Every number lines up (MASTER-PROMPT 0.3). */
+    font-variant-numeric: tabular-nums;
   }
 
   h1,
@@ -27,6 +29,7 @@
     text-wrap: pretty;
   }
 
+  /* Focus: 3 px primary outline with a 2 px gap. On coloured areas add the focus-on-colour utility. */
   :focus-visible {
     outline: 3px solid var(--color-primary);
     outline-offset: 2px;
@@ -89,6 +92,14 @@
 @keyframes slide-dot {
   from {
     left: var(--from, 50%);
+  }
+}
+
+/* Inside a dark or coloured surface (doctor header, ink panels) the focus ring turns lavender. */
+@utility focus-on-colour {
+  & :focus-visible,
+  &:focus-visible {
+    outline-color: var(--color-focus-on-colour);
   }
 }
 

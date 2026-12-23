@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 // tubes.js is plain JavaScript (see the note at its top); it only builds SVG strings from numbers.
-import { animateRack, rackSvg } from "@/lib/tubes";
+import { animateRack, rackSvg } from "@/lib/three/flatTubes";
 
 export interface RackTube {
   value: number;

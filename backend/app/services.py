@@ -24,7 +24,9 @@ def age_of(profile: Profile, today: date | None = None) -> int | None:
 
 def profile_json(p: Profile) -> dict:
     return {"id": p.id, "name": p.name, "relation": p.relation, "sex": p.sex, "birth_year": p.birth_year,
-            "age": age_of(p), "is_demo": p.is_demo, "created_at": aware(p.created_at).isoformat()}
+            "age": age_of(p), "is_demo": p.is_demo, "created_at": aware(p.created_at).isoformat(),
+            "time_zone": p.time_zone or "Asia/Kolkata", "pregnant": bool(p.pregnant),
+            "heart_condition": bool(p.heart_condition), "recent_surgery": bool(p.recent_surgery)}
 
 
 def confirmed_results(db: Session, profile_id: str, codes: list[str] | None = None) -> list[Result]:
@@ -70,14 +72,18 @@ def report_json(r: Report, with_rows: bool = False) -> dict:
 def vital_json(v: Vital) -> dict:
     return {"id": v.id, "taken_at": aware(v.taken_at).isoformat(), "heart_rate": v.heart_rate,
             "systolic": v.systolic, "diastolic": v.diastolic, "spo2": v.spo2, "weight_kg": v.weight_kg,
-            "assessment": v.assessment, "unusual": v.unusual or {}}
+            "assessment": v.assessment, "unusual": v.unusual or {}, "blood_sugar": v.blood_sugar,
+            "blood_sugar_timing": v.blood_sugar_timing, "bp_session": v.bp_session,
+            "bp_week_start": v.bp_week_start.isoformat() if v.bp_week_start else None,
+            "source": v.source or "manual", "client_id": v.client_id}
 
 
 def reminder_json(r: Reminder, today: date | None = None) -> dict:
     today = today or date.today()
     return {"id": r.id, "title": r.title, "due_on": r.due_on.isoformat(), "done": r.done_at is not None,
             "done_at": aware(r.done_at).isoformat() if r.done_at else None,
-            "overdue": r.done_at is None and r.due_on < today}
+            "overdue": r.done_at is None and r.due_on < today, "note": r.note, "source": r.source or "user",
+            "visit_id": r.visit_id}
 
 
 def event_json(e: Event) -> dict:
@@ -96,6 +102,6 @@ def medicine_json(m: Medicine, today: date | None = None) -> dict:
     active = m.stopped_on is None or m.stopped_on >= today
     return {"id": m.id, "name": m.name, "dose": m.dose, "schedule": m.schedule,
             "started_on": m.started_on.isoformat(), "stopped_on": m.stopped_on.isoformat() if m.stopped_on else None,
-            "active": active, "taken_today": today in {d.taken_on for d in m.doses},
+            "active": active, "taken_today": today in {d.taken_on for d in m.doses}, "time_of_day": m.time_of_day,
             "adherence_7d": {"taken": min(len(taken), expected) if expected else len(taken), "expected": expected,
                              "percent": round(100 * min(len(taken), expected) / expected) if expected else None}}

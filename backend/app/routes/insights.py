@@ -1,19 +1,24 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import ratelimit
 from ..auth import User, current_user, owned_profile
-from ..companion import ask
+from ..catalog import MARKERS
+from ..clock import utcnow
+from ..companion import ask, markers_in
 from ..config import get_settings
 from ..db import get_db
 from ..idrs import idrs
-from ..models import Profile
+from ..models import Profile, Visit
 from ..rules import alerts_for
+from ..schemas import AskOut
 from ..services import age_of
 from ..summary import build_summary, render_pdf
 
@@ -29,13 +34,44 @@ class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
-@router.post("/profiles/{pid}/ask")
+_LOG_KINDS = [
+    (r"blood pressure|\bbp\b", "blood_pressure", "Log a blood pressure reading"),
+    (r"sleep|slept", "sleep", "Log last night's sleep"),
+    (r"weight|weigh", "weight", "Log your weight"),
+    (r"heart rate|pulse", "heart_rate", "Log your heart rate"),
+    (r"blood sugar|glucose|sugar level", "blood_sugar", "Log a blood sugar reading"),
+    (r"walk|workout|exercise|steps", "workout", "Log a workout"),
+    (r"tired|headache|pain|dizzy|sore|cough|fever|nause", "symptom", "Write down this symptom"),
+]
+
+
+def ask_actions(db: Session, profile: Profile, question: str, mode: str) -> list[dict]:
+    """Suggested actions for Ask. Rule-based, and none of them runs until the person taps to confirm
+    (the app then calls the matching endpoint). Emergencies and medicine questions get none."""
+    if mode in ("emergency", "medicine"):
+        return []
+    visit = db.scalar(select(Visit).where(Visit.profile_id == profile.id, Visit.starts_at >= utcnow())
+                      .order_by(Visit.starts_at).limit(1))
+    actions = [{"type": "add_to_visit_notes", "label": "Add to visit notes",
+                "payload": {"text": question, "visit_id": visit.id if visit else None, "source": "ask"}}]
+    codes = markers_in(question)
+    title = f"Repeat {MARKERS[codes[0]]['name']} test" if codes else f"Ask the doctor: {question[:80]}"
+    actions.append({"type": "set_reminder", "label": "Set a reminder", "payload": {"title": title, "due_on": None}})
+    for pattern, kind, label in _LOG_KINDS:
+        if re.search(pattern, question, re.I):
+            actions.append({"type": "log_this", "label": label, "payload": {"kind": kind}})
+            break
+    return actions
+
+
+@router.post("/profiles/{pid}/ask", response_model=AskOut)
 def ask_route(body: AskIn, profile: Profile = Depends(owned_profile), user: User = Depends(current_user),
               db: Session = Depends(get_db)) -> dict:
     if not body.question.strip():
         raise HTTPException(422, "Type a question first.")
     ratelimit.check(user.id, "ask", get_settings().ask_per_hour)
-    return ask(db, profile, body.question.strip())
+    out = ask(db, profile, body.question.strip())
+    return {**out, "actions": ask_actions(db, profile, body.question.strip(), out["mode"])}
 
 
 @router.get("/profiles/{pid}/risk/idrs")

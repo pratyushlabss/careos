@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/Button";
-import { Icon } from "@/components/Icon";
+import { Spinner } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { Notice, PageHeader } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
@@ -88,7 +88,7 @@ export default function AskPage() {
                         <Link
                           key={s.report_id}
                           href={`/report/?id=${s.report_id}`}
-                          className="group flex min-h-12 items-center gap-3 rounded-card bg-tint px-4 text-small text-primary transition-colors hover:bg-tint-hover"
+                          className="group flex min-h-12 items-center gap-3 rounded-card bg-tint px-4 text-small text-primary transition-colors hover:bg-lavender"
                         >
                           <Icon name="file" size={20} />
                           <span className="flex-1">
@@ -148,7 +148,7 @@ export default function AskPage() {
             <button
               type="submit"
               disabled={!text.trim() || busy}
-              className="grid size-12 shrink-0 place-items-center rounded-card bg-primary text-ground transition-colors hover:bg-primary-hover active:bg-primary-deep disabled:opacity-45"
+              className="grid size-12 shrink-0 place-items-center rounded-card bg-primary text-ground transition-colors hover:bg-primary-deep active:bg-primary-deep active:inset-shadow-pressed disabled:bg-line disabled:text-muted"
               aria-label="Send question"
             >
               {busy ? <Spinner /> : <Icon name="send" />}
@@ -185,7 +185,7 @@ function Suggestions({ items, onPick, disabled }: { items: string[]; onPick: (q:
             type="button"
             disabled={disabled}
             onClick={() => onPick(s)}
-            className="min-h-12 w-full rounded-card border border-muted bg-ground px-3 py-2.5 text-left text-body transition-colors hover:border-primary hover:bg-tint active:bg-tint-hover disabled:opacity-45"
+            className="min-h-12 w-full rounded-card border border-muted bg-ground px-3 py-2.5 text-left text-body transition-colors hover:border-primary hover:bg-tint active:bg-lavender disabled:bg-line disabled:text-muted"
           >
             {s}
           </button>

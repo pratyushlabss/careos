@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .catalog import AREAS, MARKERS
+from .guidance import eag, egfr_ckd_epi_2021, non_hdl
 from .ml import trend
 from .models import Medicine, Profile, Vital
 from .rules import alerts_for
@@ -44,10 +45,34 @@ def build_summary(db: Session, profile: Profile) -> dict:
                         .limit(1)).all()
     return {"profile": {"name": profile.name, "sex": profile.sex, "age": age_of(profile),
                         "is_sample": profile.is_demo},
+            "calculated": calculated(series, profile),
             "generated_on": date.today().isoformat(), "markers": markers,
             "alerts": alerts_for(db, profile),
             "medicines": [medicine_json(x) for x in meds if x.stopped_on is None or x.stopped_on >= date.today()],
             "latest_vitals": vital_json(vitals[0]) if vitals else None, "footer": FOOTER}
+
+
+def calculated(series: dict, profile: Profile) -> list[dict]:
+    """Values MyCareOS works out from the latest results, each marked as calculated, not from the lab.
+    eGFR (CKD-EPI 2021) appears only here, in the doctor summary, and only for adults."""
+    out = []
+
+    def latest(code):
+        rows = series.get(code) or []
+        return rows[-1] if rows else None
+
+    cr = latest("creatinine")
+    if cr is not None:
+        e = egfr_ckd_epi_2021(cr.value, age_of(profile, cr.taken_on), profile.sex)
+        if e:
+            out.append({**e, "from": f"Creatinine {fmt('creatinine', cr.value)} {cr.unit} on {cr.taken_on}"})
+    a1c = latest("hba1c")
+    if a1c is not None:
+        out.append({**eag(a1c.value), "from": f"HbA1c {fmt('hba1c', a1c.value)} % on {a1c.taken_on}"})
+    tc, hdl = latest("total_cholesterol"), latest("hdl")
+    if tc is not None and hdl is not None and tc.report_id == hdl.report_id:
+        out.append({**non_hdl(tc.value, hdl.value), "from": f"Same report, {tc.taken_on}"})
+    return out
 
 
 INK = colors.HexColor("#1d1530")
@@ -92,6 +117,10 @@ def render_pdf(summary: dict) -> bytes:
             story.append(Paragraph(f"{len(markers) - max_rows} more results are on the shared page.", small))
     else:
         story.append(Paragraph("No confirmed results yet.", sub))
+    if summary.get("calculated"):
+        story.append(Paragraph("Calculated by MyCareOS, not your lab", sec))
+        story.append(Paragraph("; ".join(f"{c['name']}: {c['value']:g} {c['unit']} ({c['formula']}; {c['from']})"
+                                         for c in summary["calculated"]), small))
     if summary["alerts"]:
         story.append(Paragraph("Alerts", sec))
         for a in summary["alerts"][:6]:

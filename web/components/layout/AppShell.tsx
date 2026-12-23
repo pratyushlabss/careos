@@ -6,11 +6,12 @@ import { api, errorText, setDemoToken, signOut, USE_SAMPLE } from "@/lib/api";
 import { cleanName } from "@/lib/format";
 import { ProfileProvider, useProfile } from "@/lib/profile";
 import { supabaseEnabled } from "@/lib/supabase";
-import { Button, ButtonLink } from "./Button";
-import { Icon } from "./Icon";
-import { BottomNav, SideNav } from "./Nav";
-import { ErrorState, Loading, WakingBanner } from "./States";
-import { Disclaimer, Notice, SampleBadge, Sheet } from "./ui";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { BottomNav, SideNav } from "@/components/layout/Nav";
+import { ErrorState, Loading, WakingBanner } from "@/components/ui/States";
+import { Disclaimer, Notice, SampleBadge, Sheet } from "@/components/ui";
+import { RouteTransition } from "@/components/layout/RouteTransition";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +29,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
           <main id="main" className="mx-auto flex w-full max-w-page flex-1 flex-col px-4 pb-10 pt-4 wide:px-12 wide:pb-12 wide:pt-10">
-            <Gate>{children}</Gate>
+            <Gate>
+              <RouteTransition>{children}</RouteTransition>
+            </Gate>
           </main>
           <footer className="no-print mx-auto w-full max-w-page px-4 pb-28 wide:px-12 wide:pb-8">
             <Disclaimer />
@@ -138,7 +141,7 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
                     setOpen(false);
                   }}
                   className={`flex min-h-14 w-full items-center gap-3 rounded-card px-4 text-left transition-colors ${
-                    on ? "bg-primary text-ground" : "bg-tint hover:bg-tint-hover"
+                    on ? "bg-primary text-ground" : "bg-tint hover:bg-lavender"
                   }`}
                 >
                   <span className="flex flex-1 flex-col">

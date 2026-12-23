@@ -14,13 +14,20 @@ SECRET = "test-secret-test-secret-test-secret-1234"
 def test_demo_seeds_two_profiles(user_a, client):
     h, profiles = user_a
     names = [p["name"] for p in profiles]
-    assert names == ["Asha Raman (sample)", "Ravi Raman (sample)"]
+    assert names == ["Asha Raman (sample)", "Raman Krishnan (sample)"]
     asha, father = profiles
     assert asha["sex"] == "female" and asha["age"] == 52 and father["relation"] == "father"
+    assert father["age"] == 79 and asha["time_zone"] == "Asia/Kolkata"
     reports = client.get(f"/profiles/{asha['id']}/reports", headers=h).json()
     assert len(reports) == 7 and all(r["status"] == "confirmed" and r["reader"] == "seed" for r in reports)
     dates = sorted(date.fromisoformat(r["taken_on"]) for r in reports)
-    assert dates[-1] == date.today() and (dates[-1] - dates[0]).days >= 3 * 360
+    # v3: the latest report is 8 days old, matching Figma ("You had LDL checked 8 days ago")
+    from app.clock import local_today
+
+    class P:
+        time_zone = "Asia/Kolkata"
+
+    assert dates[-1] == local_today(P()) - timedelta(days=8) and (dates[-1] - dates[0]).days >= 3 * 360
     assert len(client.get(f"/profiles/{father['id']}/reports", headers=h).json()) == 3
 
 
@@ -34,24 +41,28 @@ def test_seed_values_went_through_standardise(user_a, client):
     for c in ("total_cholesterol", "ldl", "hdl", "triglycerides", "haemoglobin", "creatinine", "vitamin_d", "tsh"):
         assert c in codes
     vit = next(m for m in dash["markers"] if m["code"] == "vitamin_d")
-    assert len(vit["history"]) == 7  # the nmol/L report was converted, not dropped
+    assert len(vit["history"]) == 6  # the nmol/L report was converted, not dropped (v3: not in the latest report)
 
 
 def test_seed_vitals_medicines_reminders(user_a, client):
     h, (asha, _) = user_a
     vitals = client.get(f"/profiles/{asha['id']}/vitals", headers=h).json()
-    assert len(vitals) == 14
+    daily = [v for v in vitals if v["heart_rate"] is not None]  # v3 also seeds a BP week and a blood sugar
+    assert len(daily) == 14 and vitals[0] == daily[0]
     assert vitals[0]["assessment"] == "unusual"
     assert all(v["assessment"] != "unusual" for v in vitals[1:])
+    assert sum(1 for v in vitals if v["bp_session"]) == 14 and any(v["blood_sugar"] == 96 for v in vitals)
     assert len(client.get(f"/profiles/{asha['id']}/medicines", headers=h).json()) == 2
     rem = client.get(f"/profiles/{asha['id']}/reminders", headers=h).json()
     assert len(rem) == 2 and sum(r["overdue"] for r in rem) == 1
 
 
 def _fill(path: str, ids: dict) -> str:
+    import re
+
     for k, v in ids.items():
         path = path.replace("{" + k + "}", v)
-    return path
+    return re.sub(r"\{[a-z_]+\}", str(uuid.uuid4()), path)  # any other id: a well-formed one
 
 
 BODIES = {
@@ -68,7 +79,31 @@ BODIES = {
     ("POST", "/profiles/{pid}/events"): {"kind": "note", "title": "x", "on": "2025-01-01"},
     ("POST", "/profiles/{pid}/ask"): {"question": "How is my HbA1c?"},
     ("POST", "/profiles/{pid}/shares"): {"days": 7, "consent": True},
+    # version 3
+    ("PATCH", "/profiles/{pid}"): {"time_zone": "Australia/Sydney"},
+    ("POST", "/profiles/{pid}/check-in"): {"energy": "low"},
+    ("POST", "/profiles/{pid}/daily-logs"): {"sleep_hours": 7},
+    ("POST", "/profiles/{pid}/symptoms"): {"description": "headache"},
+    ("PATCH", "/profiles/{pid}/symptoms/{sid}"): {"add_to_visit": True},
+    ("POST", "/profiles/{pid}/imports"): {"source": "csv", "totals": [{"date": "2026-01-01", "type": "steps",
+                                                                      "value": 1000}]},
+    ("POST", "/profiles/{pid}/workouts"): {"kind": "walk", "title": "Walk", "minutes": 20},
+    ("POST", "/profiles/{pid}/workouts/{wid}/sets"): {"exercise_id": "chair_squat", "reps": 10},
+    ("POST", "/profiles/{pid}/goals"): {"title": "x"},
+    ("PATCH", "/profiles/{pid}/goals/{gid}"): {"active": False},
+    ("POST", "/profiles/{pid}/recovery-plans"): {"title": "x", "days": 7},
+    ("POST", "/profiles/{pid}/recovery-plans/{plan_id}/steps"): {"title": "x"},
+    ("POST", "/profiles/{pid}/recovery-plans/{plan_id}/pain"): {"pain": 3},
+    ("POST", "/profiles/{pid}/check-ups"): {"title": "x"},
+    ("PATCH", "/profiles/{pid}/check-ups/{cid}"): {"note": "x"},
+    ("POST", "/profiles/{pid}/visits"): {"title": "x", "starts_at": "2030-01-01T10:00:00"},
+    ("POST", "/profiles/{pid}/visits/{vid}/questions"): {"text": "x"},
+    ("PATCH", "/profiles/{pid}/visits/{vid}/questions/{qid}"): {"chosen": False},
+    ("POST", "/profiles/{pid}/visits/{vid}/after"): {"notes": "Repeat HbA1c in 3 months"},
+    ("POST", "/profiles/{pid}/visits/{vid}/reminders"): {"reminders": []},
+    ("PUT", "/profiles/{pid}/emergency-card"): {"blood_group": "O+"},
 }
+QUERIES = {"/profiles/{pid}/search": "?q=iron"}
 
 
 def test_user_a_gets_404_on_every_route_with_user_b_profile(client, user_a, user_b):
@@ -90,6 +125,7 @@ def test_user_a_gets_404_on_every_route_with_user_b_profile(client, user_a, user
             url = _fill(path, ids)
             if path.endswith("/risk/idrs"):
                 url += "?waist_cm=85&activity=either&parents_with_diabetes=1"
+            url += QUERIES.get(path, "")
             if method == "POST" and path == "/profiles/{pid}/reports":
                 r = client.post(url, headers=ha, files={"file": ("a.pdf", b"%PDF-1.4 test", "application/pdf")})
             else:
@@ -97,7 +133,7 @@ def test_user_a_gets_404_on_every_route_with_user_b_profile(client, user_a, user
             assert r.status_code == 404, (method, path, r.status_code, r.text)
             assert "detail" in r.json()
             checked += 1
-    assert checked >= 25
+    assert checked >= 70  # version 3 added about 45 routes
     # B's data is untouched
     assert len(client.get(f"/profiles/{pid}/reports", headers=hb).json()) == 7
     assert client.get(f"/profiles/{pid}/shares", headers=hb).json()[0]["active"] is True

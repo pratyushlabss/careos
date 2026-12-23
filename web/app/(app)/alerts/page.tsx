@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCard, sortAlerts } from "@/components/AlertCard";
-import { Button } from "@/components/Button";
-import { Field } from "@/components/Field";
-import { Icon } from "@/components/Icon";
-import { MedicinesToday } from "@/components/Medicines";
-import { Empty, ErrorState, Loading } from "@/components/States";
+import { AlertCard, sortAlerts } from "@/components/health/AlertCard";
+import { Button } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
+import { MedicinesToday } from "@/features/medicines/MedicinesToday";
+import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Notice, PageHeader, Rows, Section, Sheet } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { fmtDate, fmtTime } from "@/lib/format";

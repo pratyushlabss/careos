@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Button, ButtonLink } from "@/components/Button";
-import { RangeBar } from "@/components/RangeBar";
-import { ErrorState, Loading } from "@/components/States";
-import { StatusLabel } from "@/components/StatusLabel";
-import { TrendChart } from "@/components/TrendChart";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { RangeBar } from "@/components/health/RangeBar";
+import { ErrorState, Loading } from "@/components/ui/States";
+import { StatusLabel } from "@/components/health/StatusLabel";
+import { TrendChart } from "@/components/health/TrendChart";
 import { Notice, PageHeader } from "@/components/ui";
 import { api, errorText, openBlob } from "@/lib/api";
 import { fmtDate, fmtMonthYear, rangeText, STATUS_WORDS } from "@/lib/format";

@@ -17,28 +17,18 @@ from sqlalchemy.orm import Session
 
 from . import ai
 from .catalog import MARKERS
+from .guidance import RULES, detect_emergency, urgent_response
 from .ml import clean_name
 from .models import Profile, Report, Result
 from .services import by_marker, confirmed_results
 from .standardise import fmt
 
-EMERGENCY = ("This could be an emergency. Call 112 (India) or 000 (Australia) now, or go to the nearest "
-             "emergency department. MyCareOS cannot help in an emergency.")
-CRISIS = ("You do not have to face this alone. In India, call Tele-MANAS on 14416. In Australia, call Lifeline "
-          "on 13 11 14. If you might act on these thoughts now, call 112 (India) or 000 (Australia).")
+EMERGENCY = RULES["emergency_words"].texts["text"]
+CRISIS = RULES["self_harm"].texts["text"]
 MEDICINE = ("Please ask your doctor or pharmacist before you start, stop or change any medicine. "
             "MyCareOS cannot give advice about medicines.")
 DISCLAIMER = "This explains your results. It is not a diagnosis. Discuss them with your doctor."
 
-_SELF_HARM = re.compile(
-    r"\b(want(ing)? to die|wanna die|kill(ing)? myself|end(ing)? my life|suicid\w*|take my (own )?life|"
-    r"don'?t want to (live|be alive)|better off dead|hurt(ing)? myself|self[- ]harm)\b", re.I)
-_EMERGENCY = re.compile(
-    r"\b(chest pain|pain in my chest|chest (is )?(tight|hurts|pressure)|can'?t breathe|cannot breathe|"
-    r"can not breathe|unable to breathe|struggling to breathe|difficulty breathing|trouble breathing|"
-    r"short(ness)? of breath|stroke|face (is )?droop\w*|drooping face|slurred speech|speech (is )?slurred|"
-    r"arm (is )?(weak|numb)|sudden(ly)? (numb|weak)\w*|overdos\w*|took too many (pills|tablets)|"
-    r"unconscious|fainted|passed out|seizure|severe bleeding)\b", re.I)
 _MED_VERB = re.compile(
     r"\b(stop|stopping|start|starting|quit|change|changing|switch|increase|decrease|reduce|lower|raise|"
     r"double|skip|halve|come off|go off|taper|add|cut down)\b", re.I)
@@ -60,10 +50,13 @@ TOPICS = {
 
 
 def safety_reply(question: str) -> dict | None:
-    if _SELF_HARM.search(question):
-        return {"answer": f"{EMERGENCY} {CRISIS}", "sources": [], "mode": "emergency"}
-    if _EMERGENCY.search(question):
-        return {"answer": EMERGENCY, "sources": [], "mode": "emergency"}
+    found = detect_emergency(question)  # the one list of emergency words, in app/guidance.py
+    if found and found["kind"] == "self_harm":
+        return {"answer": f"{EMERGENCY} {CRISIS}", "sources": [], "mode": "emergency",
+                "urgent": urgent_response("self_harm", found["matched"])}
+    if found:
+        return {"answer": EMERGENCY, "sources": [], "mode": "emergency",
+                "urgent": urgent_response("emergency", found["matched"])}
     if _MED_VERB.search(question) and (_MED_NOUN.search(question)):
         return {"answer": MEDICINE, "sources": [], "mode": "medicine"}
     return None

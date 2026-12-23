@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "@/components/ui/Icon";
 
 /** Page title (Heading 1), optional back arrow and actions. Actions sit right on wide screens. */
 export function PageHeader({
@@ -92,11 +92,11 @@ export function ListRow({
   return (
     <li>
       {href ? (
-        <Link href={href} className={`${cls} hover:bg-tint active:bg-tint-hover`}>
+        <Link href={href} className={`${cls} hover:bg-tint active:bg-lavender`}>
           {inner}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={`${cls} w-full hover:bg-tint active:bg-tint-hover`}>
+        <button type="button" onClick={onClick} className={`${cls} w-full hover:bg-tint active:bg-lavender`}>
           {inner}
         </button>
       ) : (
@@ -151,7 +151,7 @@ export function Chips<T extends string>({
               }
             }}
             className={`min-h-11 shrink-0 whitespace-nowrap rounded-card px-3.5 text-small transition-colors ${
-              on ? "bg-primary text-ground" : "bg-tint text-primary hover:bg-tint-hover active:bg-lavender"
+              on ? "bg-primary text-ground" : "bg-tint text-primary hover:bg-lavender active:bg-lavender active:inset-shadow-pressed"
             }`}
           >
             {o.label}
@@ -192,7 +192,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="sheet-title"
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-[20px] bg-ground p-0 text-ink backdrop:bg-scrim open:animate-rise wide:m-auto wide:max-w-[480px] wide:rounded-[20px]"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-panel bg-ground p-0 text-ink backdrop:bg-scrim open:animate-rise wide:m-auto wide:max-w-[480px] wide:rounded-panel"
     >
       <div className="flex flex-col gap-4 p-5 pb-8">
         <div className="flex items-center gap-3">

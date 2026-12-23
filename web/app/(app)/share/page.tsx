@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/Button";
-import { DataControls } from "@/components/DataControls";
-import { Checkbox, Field } from "@/components/Field";
-import { Icon } from "@/components/Icon";
-import { ErrorState, Loading } from "@/components/States";
-import { StatusLabel } from "@/components/StatusLabel";
+import { Button } from "@/components/ui/Button";
+import { DataControls } from "@/features/privacy/DataControls";
+import { Checkbox, Field } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
+import { ErrorState, Loading } from "@/components/ui/States";
+import { StatusLabel } from "@/components/health/StatusLabel";
 import { Notice, PageHeader, Rows, Section } from "@/components/ui";
 import { api, downloadBlob, errorText } from "@/lib/api";
 import { cleanName, daysFromToday, fmtDate, todayIso } from "@/lib/format";

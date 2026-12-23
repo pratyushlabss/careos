@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { capFor, fmtValue } from "@/lib/markers";
 import type { Status } from "@/lib/types";
-import { Icon } from "./Icon";
-import { RangeBar } from "./RangeBar";
-import { StatusLabel } from "./StatusLabel";
-import { Tube } from "./Tube";
+import { Icon } from "@/components/ui/Icon";
+import { RangeBar } from "@/components/health/RangeBar";
+import { StatusLabel } from "@/components/health/StatusLabel";
+import { Tube } from "@/components/health/Tube";
 
 /**
  * Figma Marker row (2:326): one test result. Tube, name, value, range bar, status and note.
@@ -55,7 +55,7 @@ export function MarkerRow({
     return (
       <Link
         href={href}
-        className="group -mx-3 flex flex-col gap-3 rounded-card px-3 py-4 transition-colors hover:bg-tint focus-visible:bg-tint active:bg-tint-hover"
+        className="group -mx-3 flex flex-col gap-3 rounded-card px-3 py-4 transition-colors hover:bg-tint focus-visible:bg-tint active:bg-lavender"
         aria-label={`${name}, open details`}
       >
         {body}

@@ -131,7 +131,7 @@ Full effects, typography and prototype inventory: `docs/claude/PROGRESS.md`. Sho
   - corner/small 6, control 12, panel 20
   - Colours in one Light mode
 - **Styles:** no effect or paint styles. Text styles also include **Display 64/66** (desktop).
-- **Component sets:** none, so there are no hover, pressed or disabled variants.
+- **Component sets:** none on the pages read in that audit. Corrected in v3: the file does have component sets (Button 2:222 and the v3 sets below).
 - **The only effects in the file are on the 3D rack:**
   - layer-blur shadow: primary-deep at 30%, blur ≈28 on desktop, 12.9 on phone
   - linear gradients on posts, glass, blood, label and caps
@@ -149,3 +149,71 @@ Full effects, typography and prototype inventory: `docs/claude/PROGRESS.md`. Sho
   - **"Walk in with one clear page":** phone Home and doctor-page previews, top radius 20.
   - **Closing:** "See three years of results on one page" + Open the demo.
   - **Footer:** disclaimer + "A student project at Guru Nanak College".
+
+## Version 3 (read 2026-12-23, Stage 1 design)
+
+Read with `use_figma`, read-only, one node at a time: `2:222`, `14:97` (structure), `14:99` (icon SVG export), then `14:158`, `14:182`, `14:197`, `14:205`, `14:236`, `14:239`, `14:263` and the descriptions of `14:191`, `14:206`, `14:240`, `14:352`. Nothing in the file was changed.
+
+### Button (2:222), component set: Type (Primary, Secondary, On colour) x State (Default, Hover, Pressed, Focus, Disabled)
+Description: "One primary button per screen. Minimum 48 px tall." All: padding 12/20, gap 8, radius 12, SemiBold 16, height 48 (Secondary 51 because of the inside stroke).
+
+| Type | Default | Hover | Pressed | Focus | Disabled |
+|---|---|---|---|---|---|
+| Primary | primary bg, ground text | primary-deep bg | primary-deep bg + inner shadow | primary bg + 3 px lavender stroke outside | line bg, muted text |
+| Secondary | ground bg, 1.5 px primary stroke inside, primary text | tint bg, same stroke | lavender bg, same stroke + inner shadow | ground bg + 3 px primary stroke outside | line bg, muted text, no stroke |
+| On colour | ink bg, ground text | primary-deep bg | primary-deep bg + inner shadow | ink bg + 3 px lavender stroke outside | line bg, muted text |
+
+- Inner shadow (Pressed): black 30 %, x 0, y 2, blur 4, spread 0. Token `--inset-shadow-pressed`, utility `active:inset-shadow-pressed`. This is the only interface effect in Figma.
+- There is no Loading state in Figma. Code: spinner in the label colour, `aria-busy`, colours kept, clicks blocked.
+- Focus in code: the DESIGN.md rule (3 px primary outline, 2 px gap) everywhere, and lavender only inside coloured areas (`focus-on-colour` utility). Reason: with a 2 px gap the ring sits on the page, and lavender on white is 1.57:1, below the 3:1 needed for focus indicators. Figma's flush lavender stroke on Primary and On colour buttons is therefore not copied.
+- No invented colours: `primary-hover` and `tint-hover` were removed from tokens.css. Rows, chips and nav items use the Secondary pattern (hover tint, pressed lavender); items already on tint hover to lavender.
+
+### Health system components, version 3 (14:97), 1000 x 993
+- **Icons (14:99)**, 24 px, 2 px stroke, round caps, ink: track (circle with tick), results (tube), moon, heart, gym (dumbbell), walk (a pulse line, used for heart rate), drop, mood, recover (splint box with plus), phone, watch, plus, idea (light bulb), scale, target, note. Path data is in `web/components/ui/Icon.tsx` with aliases sleep, dumbbell, pulse, lightbulb, weight, goal, notes. `card` and `settings` are drawn in the same style; they are not in Figma. The desktop side nav uses `lock` for Emergency card and `calendar` for Check-ups.
+- **Day tube (14:191)**, variants Filled = 0 to 4, each 32 x 84. Description: "One day. Fills one step for each of four things logged: check-in, movement, sleep, medicines. It shows what was logged, never a health score."
+  - Glass 22 x 69 at (5, 12): white 85 %, 1.25 px primary stroke at 60 %. Highlight 3 x 46 at (9, 16): white 55 %.
+  - Cap: top 28 x 6 at (2, 2) #8F6FC0; body 28 x 11 at (2, 5) with a linear gradient #2F1750 / #7E5BB3 / #28123F.
+  - Liquid (Filled 3): 18 wide at x 7, top at y 33, gradient #3A2160 / #8F6FC8 / #6D49A3 / #2B1449, surface 18 x 4 #B596E6. One step is about 15 px of the 61 px inside.
+  - Code (`components/health/DayTube.tsx`) is flat, as asked for the app: cap primary-deep + primary, glass ground + primary outline at 60 %, liquid primary, surface lavender. Three steps when no medicine is due.
+- **Task row (14:206)**, State = To do | Done, 328 x 69. "A thing to do today. The whole row is the target, at least 48 px tall." Padding 12 top and bottom, gap 12, bottom stroke line. Tick 28 x 28, radius 6: To do 1.5 px muted stroke; Done primary fill with a 20 px ground tick (1.67 stroke). Title SemiBold 16 ink (muted when done, not struck through); subtitle Medium 14 muted.
+- **Choice (14:240)**, Selected = Off | On, 57 x 46, padding 12, radius 12, Medium 14. Off: ground bg, 1 px muted stroke, ink text. On: primary bg and stroke, ground text. "Pick one. Use a radio group in code." Code is 48 px tall.
+- **Bottom navigation v3 (14:352)**, Active = Today | Results | Track | Ask | More, 360 x 72. "Replaces the first navigation. Adding a report moves to a button on Today and Results." Ground bg, 1 px line top, padding 8 / 8 / 12 / 8. Items 69 x 51, gap 4, radius 12. Active: tint bg, primary icon and Medium 13 label. Inactive: muted icon and label (v1 used ink icons).
+
+### From the images (not read in Figma)
+- Today desktop (16:1065, `v3/today-desktop.png`): side nav Today, Results, Track, Ask, Goals, Workouts, Recovery, Check-ups, Visit prep, Your patterns, Emergency card. Active item primary bg with ground text. Week panel lavender, radius 20; today's tube sits on a ground card.
+- Dark (16:1294, 16:1008): same layout with the Dark mode colours; the active side item is primary (light) with ground (dark) text.
+
+### Contrast (WCAG 2.1, computed from tokens.css, light / dark)
+Text needs 4.5:1, focus rings 3:1. All pass.
+
+| Text / ring | On | Min | Light | Dark |
+|---|---|---|---|---|
+| ink | ground | 4.5 | 17.47 | 16.21 |
+| ink | tint | 4.5 | 15.69 | 14.40 |
+| ink | lavender | 4.5 | 11.11 | 11.17 |
+| muted | ground | 4.5 | 7.38 | 9.13 |
+| muted | tint | 4.5 | 6.63 | 8.11 |
+| muted | line (disabled) | 4.5 | 5.07 | 5.40 |
+| primary | ground | 4.5 | 8.65 | 8.51 |
+| primary | tint | 4.5 | 7.76 | 7.55 |
+| primary | lavender | 4.5 | 5.50 | 5.86 |
+| good | good-tint | 4.5 | 5.51 | 7.57 |
+| good | ground | 4.5 | 6.46 | 10.60 |
+| warn | warn-tint | 4.5 | 5.26 | 8.07 |
+| warn | ground | 4.5 | 6.17 | 10.90 |
+| bad | bad-tint | 4.5 | 5.35 | 7.54 |
+| bad | ground | 4.5 | 6.54 | 9.38 |
+| ink | bad-tint | 4.5 | 14.29 | 13.03 |
+| ink | warn-tint | 4.5 | 14.89 | 12.00 |
+| ground | primary | 4.5 | 8.65 | 8.51 |
+| ground | primary-deep | 4.5 | 13.41 | 11.76 |
+| ground | ink | 4.5 | 17.47 | 16.21 |
+| ground | warn | 4.5 | 6.17 | 10.90 |
+| ground | bad | 4.5 | 6.54 | 9.38 |
+| primary-deep | tint | 4.5 | 12.04 | 10.44 |
+| primary ring | ground | 3 | 8.65 | 8.51 |
+| focus-on-colour ring | primary-deep | 3 | 8.53 | 11.76 |
+| focus-on-colour ring | ink | 3 | 11.11 | 16.21 |
+| focus-on-colour ring | primary | 3 | 5.50 | 8.51 |
+
+Not used, for the record: lavender on ground 1.57 (light), lavender on ground 1.45 (dark).

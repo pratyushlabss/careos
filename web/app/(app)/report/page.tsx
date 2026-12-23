@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, ButtonLink } from "@/components/Button";
-import { RangeBar } from "@/components/RangeBar";
-import { ErrorState, Loading } from "@/components/States";
-import { StatusLabel } from "@/components/StatusLabel";
-import { Tube } from "@/components/Tube";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { RangeBar } from "@/components/health/RangeBar";
+import { ErrorState, Loading } from "@/components/ui/States";
+import { StatusLabel } from "@/components/health/StatusLabel";
+import { Tube } from "@/components/health/Tube";
 import { Notice, PageHeader } from "@/components/ui";
 import { api, errorText, openBlob } from "@/lib/api";
 import { fmtDateLong, plural, rangeText } from "@/lib/format";

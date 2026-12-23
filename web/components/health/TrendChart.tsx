@@ -172,7 +172,7 @@ export function TrendChart({
           </LineChart>
         </ResponsiveContainer>
         {shown ? (
-          <div className="pointer-events-none absolute right-2 top-0 animate-rise rounded-chip bg-ink px-3 py-2 text-small text-ground shadow-lg" aria-live="polite">
+          <div className="pointer-events-none absolute right-2 top-0 animate-rise rounded-chip bg-ink px-3 py-2 text-small text-ground" aria-live="polite">
             <div className="font-semibold">
               {fmtValue(code, shown.value)} {unit}
             </div>

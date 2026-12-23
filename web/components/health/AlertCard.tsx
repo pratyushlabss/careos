@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Alert } from "@/lib/types";
-import { Icon } from "./Icon";
+import { Icon } from "@/components/ui/Icon";
 
 const LEVEL_WORDS: Record<Alert["level"], string> = { urgent: "Urgent", attention: "Needs attention", watch: "Watch" };
 const ORDER: Record<Alert["level"], number> = { urgent: 0, attention: 1, watch: 2 };
@@ -32,7 +32,7 @@ export function AlertCard({ alert, compact = false }: { alert: Alert; compact?: 
   );
   const cls = `group flex gap-3 rounded-card p-4 ${t === "bad" ? "bg-bad-tint" : "bg-warn-tint"}`;
   return href ? (
-    <Link href={href} className={`${cls} transition-[filter] hover:brightness-[0.97] active:brightness-95`}>
+    <Link href={href} className={`${cls} transition-shadow duration-150 hover:ring-2 hover:ring-inset active:inset-shadow-pressed ${t === "bad" ? "ring-bad" : "ring-warn"}`}>
       {body}
     </Link>
   ) : (

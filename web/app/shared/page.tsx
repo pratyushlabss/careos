@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/Button";
-import { MarkerRow } from "@/components/MarkerRow";
-import { ErrorState, Loading } from "@/components/States";
-import { StatusLabel } from "@/components/StatusLabel";
+import { Button } from "@/components/ui/Button";
+import { MarkerRow } from "@/components/health/MarkerRow";
+import { ErrorState, Loading } from "@/components/ui/States";
+import { StatusLabel } from "@/components/health/StatusLabel";
 import { Notice, SampleBadge } from "@/components/ui";
 import { api, downloadBlob, errorText } from "@/lib/api";
 import { cleanName, fmtDate, fmtDateLong, rangeText } from "@/lib/format";
@@ -39,7 +39,7 @@ export default function SharedPage() {
 
   return (
     <div className="min-h-dvh bg-ground">
-      <header className="bg-primary-deep text-ground print:bg-ground print:text-ink">
+      <header className="bg-primary-deep focus-on-colour text-ground print:bg-ground print:text-ink">
         <div className="mx-auto flex max-w-page flex-col gap-1 px-4 py-6 wide:px-12 wide:py-10">
           <div className="flex items-start justify-between gap-3">
             <h1 className="text-h2 wide:text-h1-lg">{who}</h1>
@@ -180,7 +180,7 @@ export default function SharedPage() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <header className="h-24 bg-primary-deep" />
+      <header className="h-24 bg-primary-deep focus-on-colour" />
       <main className="mx-auto max-w-page px-4 py-6 wide:px-12">{children}</main>
     </div>
   );

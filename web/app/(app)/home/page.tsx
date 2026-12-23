@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCard, sortAlerts } from "@/components/AlertCard";
-import { ProfileSwitcher } from "@/components/AppShell";
-import { ButtonLink } from "@/components/Button";
-import { MarkerRow } from "@/components/MarkerRow";
-import { MedicinesToday } from "@/components/Medicines";
-import { ErrorState, Loading, NoResults } from "@/components/States";
-import { TrendChart } from "@/components/TrendChart";
+import { AlertCard, sortAlerts } from "@/components/health/AlertCard";
+import { ProfileSwitcher } from "@/components/layout/AppShell";
+import { ButtonLink } from "@/components/ui/Button";
+import { MarkerRow } from "@/components/health/MarkerRow";
+import { MedicinesToday } from "@/features/medicines/MedicinesToday";
+import { ErrorState, Loading, NoResults } from "@/components/ui/States";
+import { TrendChart } from "@/components/health/TrendChart";
 import { PageHeader, Section } from "@/components/ui";
 import { api } from "@/lib/api";
 import { firstName, plural } from "@/lib/format";
