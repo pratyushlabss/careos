@@ -85,3 +85,10 @@ const reduced = mq("(prefers-reduced-motion: reduce)");
 export function useReducedMotion(): boolean {
   return useSyncExternalStore(reduced.sub, reduced.get, () => true);
 }
+
+const wideQ = mq("(min-width: 900px)");
+
+/** True from 900 px (the side-navigation layout). Undefined before hydration, so pages can avoid mounting both layouts. */
+export function useWide(): boolean | undefined {
+  return useSyncExternalStore(wideQ.sub, wideQ.get, () => undefined);
+}

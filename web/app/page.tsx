@@ -1,71 +1,65 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { TubeRack, type RackTube } from "@/components/three/TubeRack";
+import { TubeRack3D } from "@/components/three/TubeRack3D";
+import { Closing, ForDoctors, HowItWorks, Safety, SiteFooter } from "@/features/marketing/Sections";
 import { Notice, SampleBadge } from "@/components/ui";
 import { api, errorText, setDemoToken, USE_SAMPLE } from "@/lib/api";
 import { getSupabase, supabaseEnabled } from "@/lib/supabase";
-import { useSearchParam } from "@/lib/useApi";
+import { useSearchParam, useWide } from "@/lib/useApi";
 
 /**
- * Example stories for the marketing rack. These are the made-up sample person's results, shown to
- * explain how the rack reads. They are not claims about any real patient or outcome.
+ * Example stories for the marketing rack, from docs/prototype/app.js. These are the made-up sample
+ * person's results, shown to explain how the rack reads. They are not claims about any real patient.
  */
 interface Story {
   key: string;
   chip: string;
-  name: string;
   unit: string;
   limit: number;
   flag: "above" | "below";
   decimals: number;
-  tubes: RackTube[];
+  cap: "purple" | "gold" | "grey";
+  values: number[];
+  /** Scale and borderline edge from docs/prototype/app.js. */
+  min: number;
+  max: number;
+  edge?: number;
   shelf: string;
   turned: [string, string];
 }
+const DATES = ["Dec 2024", "Dec 2025", "Jun 2026", "Dec 2026"];
 const STORIES: Story[] = [
   {
-    key: "hba1c", chip: "HbA1c", name: "HbA1c", unit: "%", limit: 5.6, flag: "above", decimals: 1,
-    tubes: [
-      { value: 5.5, month: "Dec", year: "2024" }, { value: 5.6, month: "Dec", year: "2025" },
-      { value: 5.9, month: "Jun", year: "2026" }, { value: 6.2, month: "Dec", year: "2026" },
-    ],
+    key: "hba1c", chip: "HbA1c", unit: "%", limit: 5.6, flag: "above", decimals: 1, cap: "purple", values: [5.5, 5.6, 5.9, 6.2], min: 4.6, max: 6.8, edge: 6.4,
     shelf: "Each tube is one report. For HbA1c, blood above the shelf means the result is over the normal limit of 5.6%.",
     turned: ["HbA1c passed the limit in June", "It went from 5.5% to 6.2% in two years and is now borderline. This is not a diagnosis, so talk to your doctor."],
   },
   {
-    key: "ldl", chip: "LDL cholesterol", name: "LDL cholesterol", unit: "mg/dL", limit: 129, flag: "above", decimals: 0,
-    tubes: [
-      { value: 112, month: "Dec", year: "2024" }, { value: 117, month: "Dec", year: "2025" },
-      { value: 127, month: "Jun", year: "2026" }, { value: 118, month: "Dec", year: "2026" },
-    ],
+    key: "ldl", chip: "LDL cholesterol", unit: " mg/dL", limit: 129, flag: "above", decimals: 0, cap: "gold", values: [142, 131, 127, 118], min: 90, max: 175, edge: 159,
     shelf: "For LDL cholesterol, blood above the shelf means the result is over the usual limit of 129 mg/dL.",
-    turned: ["LDL stayed under the limit", "It came close in June at 127 and dropped back to 118 in December. Steady results are worth knowing too."],
+    turned: ["LDL came back under the limit", "It went from 142 to 118 mg/dL in two years. Steady results are worth knowing too."],
   },
   {
-    key: "hb", chip: "Haemoglobin", name: "Haemoglobin", unit: "g/dL", limit: 12, flag: "below", decimals: 1,
-    tubes: [
-      { value: 12.4, month: "Dec", year: "2024" }, { value: 12.1, month: "Dec", year: "2025" },
-      { value: 11.8, month: "Jun", year: "2026" }, { value: 11.4, month: "Dec", year: "2026" },
-    ],
+    key: "hb", chip: "Haemoglobin", unit: " g/dL", limit: 12, flag: "below", decimals: 1, cap: "purple", values: [12.6, 12.4, 12.1, 11.4], min: 10, max: 16,
     shelf: "Haemoglobin has a lower limit. Blood below the shelf means the result is under the usual 12.0 g/dL for women.",
-    turned: ["Haemoglobin dropped below the limit", "It fell from 12.4 to 11.4 g/dL over two years. This is not a diagnosis, so talk to your doctor."],
+    turned: ["Haemoglobin dropped below the limit", "It fell from 12.6 to 11.4 g/dL over two years. This is not a diagnosis, so talk to your doctor."],
   },
   {
-    key: "glucose", chip: "Fasting glucose", name: "Fasting glucose", unit: "mg/dL", limit: 99, flag: "above", decimals: 0,
-    tubes: [
-      { value: 95, month: "Dec", year: "2024" }, { value: 99, month: "Dec", year: "2025" },
-      { value: 104, month: "Jun", year: "2026" }, { value: 112, month: "Dec", year: "2026" },
-    ],
+    key: "glucose", chip: "Fasting glucose", unit: " mg/dL", limit: 99, flag: "above", decimals: 0, cap: "grey", values: [92, 94, 95, 96], min: 60, max: 140, edge: 125,
     shelf: "For fasting glucose, blood above the shelf means the result is over the usual limit of 99 mg/dL.",
-    turned: ["Fasting glucose passed the limit in June", "It went from 95 to 112 mg/dL in two years, alongside a rising HbA1c. Talk to your doctor about both."],
+    turned: ["Fasting glucose stayed in range", "It moved from 92 to 96 mg/dL in two years, still under the limit of 99."],
   },
 ];
 
-const YAW = [0.35, 0, 1];
+const limitLabel = (s: Story) => `Normal ${s.flag === "below" ? "from" : "up to"} ${s.limit}${s.unit === "%" ? "%" : ""}`;
+const statusOf = (s: Story) => (v: number): "in" | "bo" | "out" =>
+  s.flag === "below" ? (v < s.limit ? "out" : "in") : v <= s.limit ? "in" : s.edge !== undefined && v <= s.edge ? "bo" : "out";
+const FIRST_STATUS = statusOf(STORIES[0]);
+const tubesOf = (s: Story) => s.values.map((value, i) => ({ value, date: DATES[i] }));
 
 export default function Landing() {
   const router = useRouter();
@@ -74,18 +68,24 @@ export default function Landing() {
   const [err, setErr] = useState<string | null>(null);
   const [story, setStory] = useState(STORIES[0]);
   const [step, setStep] = useState(0);
-  const steps = useRef<(HTMLElement | null)[]>([]);
+  const [view, setView] = useState(0);
+  const storyRef = useRef<HTMLElement>(null);
+  const wide = useWide();
+  const storyStatus = useMemo(() => statusOf(story), [story]);
 
-  // The rack turns as each story step scrolls into the middle of the screen.
+  // Scrolling moves the camera from view 0 to 2 (docs/prototype/app.js onScroll).
   useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setStep(Number((e.target as HTMLElement).dataset.step));
-      },
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    steps.current.forEach((el) => el && io.observe(el));
-    return () => io.disconnect();
+    const onScroll = () => {
+      const el = storyRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const p = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight)));
+      setStep(p < 0.28 ? 0 : p < 0.66 ? 1 : 2);
+      setView(p < 0.15 ? 0 : p < 0.4 ? (p - 0.15) / 0.25 : p < 0.6 ? 1 : p < 0.85 ? 1 + (p - 0.6) / 0.25 : 2);
+    };
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
   }, []);
 
   async function openDemo() {
@@ -103,107 +103,134 @@ export default function Landing() {
     }
   }
 
-  const rackTitle = (s: Story) =>
-    `${s.name} results as blood tubes: ${s.tubes.map((t) => `${t.month} ${t.year} ${t.value}${s.unit === "%" ? "%" : ` ${s.unit}`}`).join(", ")}. Normal ${s.flag === "below" ? "from" : "up to"} ${s.limit} ${s.unit}.`;
+  const demo = (label = "Open the demo") => (
+    <Button kind="on-colour" onClick={openDemo} busy={busy}>
+      {label}
+    </Button>
+  );
 
   return (
     <div className="min-h-dvh bg-lavender text-ink">
-      {/* ---------- Top bar ---------- */}
       <header className="sticky top-0 z-20 bg-lavender">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-4 wide:px-12">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-5 py-4 wide:px-12">
           <span className="flex items-center gap-3">
             <span className="text-h2 text-primary-deep">MyCareOS</span>
             {USE_SAMPLE ? <SampleBadge className="bg-ground" /> : null}
           </span>
-          <Button kind="secondary" className="max-wide:hidden" onClick={openDemo} busy={busy}>
-            Open the demo
-          </Button>
+          <nav aria-label="Page" className="flex items-center gap-1">
+            {[
+              ["#how", "How it works"],
+              ["#safety", "Safety"],
+              ["#doctors", "For doctors"],
+            ].map(([href, label]) => (
+              <a key={href} href={href} className="hidden min-h-11 items-center rounded-card px-3 text-small hover:bg-tint wide:inline-flex">
+                {label}
+              </a>
+            ))}
+            <Button kind="secondary" className="ml-2 max-wide:hidden" onClick={openDemo} busy={busy}>
+              Open the demo
+            </Button>
+          </nav>
         </div>
       </header>
 
       {deleted ? (
-        <div className="mx-auto max-w-[1200px] px-5 wide:px-12">
+        <div className="mx-auto max-w-[1240px] px-5 wide:px-12">
           <Notice tone="good">Everything was deleted.</Notice>
         </div>
       ) : null}
 
-      {/* ---------- Phone welcome (Figma 3:77) ---------- */}
-      <main className="wide:hidden">
-        <div className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 pb-10">
-          <TubeRack tubes={STORIES[0].tubes} limit={5.6} unit="%" yaw={0} title={rackTitle(STORIES[0])} className="-mx-2 animate-rise" />
-          <h1 className="text-display">See how your health is changing</h1>
-          <p className="text-body">Upload your lab reports. MyCareOS lines up every result and explains it in plain words.</p>
-          {err ? <Notice>{err}</Notice> : null}
-          <div className="flex flex-col gap-3">
-            <Button kind="on-colour" full onClick={openDemo} busy={busy}>
-              Open the demo
-            </Button>
-            {supabaseEnabled ? <SignIn /> : null}
+      <main id="main">
+        {/* ---------- Phone welcome (Figma 3:77) ---------- */}
+        <div className="wide:hidden">
+          <div className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 pb-12">
+            {wide === false ? (
+            <TubeRack3D
+              tubes={tubesOf(STORIES[0])}
+              limit={5.6}
+              limitLabel={limitLabel(STORIES[0])}
+              unit="%"
+              decimals={1}
+              cap="purple"
+              min={4.6}
+              max={6.8}
+              status={FIRST_STATUS}
+              className="-mx-5 h-[380px]"
+            />
+            ) : (
+              <div className="h-[380px]" aria-hidden />
+            )}
+            <h1 className="text-display">See how your health is changing</h1>
+            <p className="text-body">Upload your lab reports. MyCareOS lines up every result and explains it in plain words.</p>
+            {err ? <Notice>{err}</Notice> : null}
+            <div className="flex flex-col gap-3">
+              <Button kind="on-colour" full onClick={openDemo} busy={busy}>
+                Open the demo
+              </Button>
+              {supabaseEnabled ? <SignIn /> : null}
+            </div>
+            <p className="text-small">The demo uses a made-up patient. MyCareOS explains results. It does not diagnose.</p>
           </div>
-          <p className="text-small">The demo uses a made-up patient. MyCareOS explains results. It does not diagnose.</p>
-          <PhoneSteps />
         </div>
-      </main>
 
-      {/* ---------- Desktop story (Figma 7:74, 7:103, 7:127) ---------- */}
-      <main className="hidden wide:block">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-12 px-12">
-          <div>
-            {[0, 1, 2].map((i) => (
-              <section
-                key={i}
-                ref={(el) => {
-                  steps.current[i] = el;
-                }}
-                data-step={i}
-                className={`flex min-h-[86dvh] flex-col justify-center gap-5 transition-opacity duration-300 ${step === i ? "opacity-100" : "opacity-40"}`}
-                aria-current={step === i ? "step" : undefined}
-              >
-                {i === 0 ? (
-                  <>
-                    <h1 className="text-display-lg">See how your health is changing</h1>
-                    <p className="text-body">Upload your lab reports. MyCareOS lines up every result, shows what moved, and explains it in plain words.</p>
-                    {err ? <Notice>{err}</Notice> : null}
-                    <div className="flex flex-wrap gap-3">
-                      <Button kind="on-colour" onClick={openDemo} busy={busy}>
-                        Open the demo
-                      </Button>
-                      {supabaseEnabled ? <SignIn compact /> : null}
-                    </div>
-                    <p className="text-small">The demo uses a made-up patient. MyCareOS explains results. It does not diagnose.</p>
-                  </>
-                ) : i === 1 ? (
-                  <>
-                    <h2 className="text-h1-lg">The green shelf is the normal limit</h2>
-                    <p className="text-body">{story.shelf}</p>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="text-h1-lg">{story.turned[0]}</h2>
-                    <p className="text-body">{story.turned[1]}</p>
-                    <div>
-                      <Button kind="on-colour" onClick={openDemo} busy={busy}>
-                        See it in the app
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </section>
-            ))}
-          </div>
-
-          <div className="relative">
-            <div className="sticky top-[72px] flex h-[calc(100dvh-72px)] flex-col justify-center gap-6 pb-6">
-              <TubeRack
-                tubes={story.tubes}
-                limit={story.limit}
-                unit={story.unit}
-                decimals={story.decimals}
-                flag={story.flag}
-                yaw={YAW[step]}
-                title={rackTitle(story)}
-                className="mx-auto w-full max-w-[640px]"
-              />
+        {/* ---------- Desktop 3D story (Figma 7:74, 7:103, 7:127) ---------- */}
+        <section ref={storyRef} aria-label="How the tube picture works" className="relative hidden h-[300dvh] wide:block">
+          <div className="sticky top-0 h-dvh overflow-hidden">
+            <div className="absolute inset-0">
+            {wide ? (
+            <TubeRack3D
+              tubes={tubesOf(story)}
+              limit={story.limit}
+              limitLabel={limitLabel(story)}
+              unit={story.unit.trim()}
+              decimals={story.decimals}
+              cap={story.cap}
+              flag={story.flag}
+              min={story.min}
+              max={story.max}
+              status={storyStatus}
+              view={view}
+              className="h-full"
+            />
+            ) : null}
+            </div>
+            <div className="pointer-events-none relative mx-auto flex h-full max-w-[1240px] items-center px-12">
+              <div className="pointer-events-auto grid w-[440px]">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className={`col-start-1 row-start-1 flex flex-col gap-5 transition-opacity duration-300 ${step === i ? "opacity-100" : "pointer-events-none opacity-0"}`}
+                    aria-hidden={step !== i}
+                    inert={step !== i}
+                  >
+                    {i === 0 ? (
+                      <>
+                        <h1 className="text-display-lg">See how your health is changing</h1>
+                        <p className="text-body">Upload your lab reports. MyCareOS lines up every result, shows what moved, and explains it in plain words.</p>
+                        {err ? <Notice>{err}</Notice> : null}
+                        <div className="flex flex-wrap gap-3">
+                          {demo()}
+                          {supabaseEnabled ? <SignIn compact /> : null}
+                        </div>
+                        <p className="text-small">Drag the tubes, or pick a test. All results belong to a made-up patient.</p>
+                      </>
+                    ) : i === 1 ? (
+                      <>
+                        <h2 className="text-h1-lg">The green shelf is the normal limit</h2>
+                        <p className="text-body">{story.shelf}</p>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="text-h1-lg">{story.turned[0]}</h2>
+                        <p className="text-body">{story.turned[1]}</p>
+                        <div>{demo("See it in the app")}</div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="absolute bottom-8 right-0 left-0 mx-auto flex max-w-[1240px] justify-end px-12">
               <div role="radiogroup" aria-label="Choose a test to show" className="flex flex-wrap justify-end gap-2">
                 {STORIES.map((s) => {
                   const on = s.key === story.key;
@@ -214,7 +241,7 @@ export default function Landing() {
                       role="radio"
                       aria-checked={on}
                       onClick={() => setStory(s)}
-                      className={`min-h-11 rounded-chip px-3.5 text-small transition-colors ${on ? "bg-primary text-ground" : "bg-ground text-ink hover:bg-tint"}`}
+                      className={`min-h-11 rounded-chip px-3.5 text-small font-semibold transition-colors ${on ? "bg-primary text-ground" : "bg-ground text-ink hover:bg-tint"}`}
                     >
                       {s.chip}
                     </button>
@@ -223,59 +250,15 @@ export default function Landing() {
               </div>
             </div>
           </div>
-        </div>
-
-        <section className="mx-auto max-w-[1200px] px-12 pb-20 pt-10">
-          <h2 className="pb-8 text-h1-lg">What MyCareOS does</h2>
-          <Features />
         </section>
+
+        <HowItWorks />
+        <Safety />
+        <ForDoctors cta={demo()} />
+        <Closing cta={demo()} />
       </main>
-
-      <footer className="border-t border-primary/15">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 py-6 text-small wide:flex-row wide:justify-between wide:px-12">
-          <span>MyCareOS explains results. It does not diagnose.</span>
-          <span className="text-muted">In an emergency call 112 (India) or 000 (Australia).</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
-  );
-}
-
-const FEATURES = [
-  { title: "Reads your report", text: "Take a photo or choose a PDF. You check every value before it is saved." },
-  { title: "Shows the range", text: "Every result sits on a bar with its usual range, so you can see where it falls." },
-  { title: "Spots what moved", text: "Trends show when a result crosses a limit, and alerts put the most serious first." },
-  { title: "Shares with your doctor", text: "Send a read-only summary that ends when you choose. Turn it off any time." },
-];
-
-function Features() {
-  return (
-    <ul className="grid grid-cols-2 gap-4 wide:grid-cols-4">
-      {FEATURES.map((f) => (
-        <li key={f.title} className="flex flex-col gap-2 rounded-card bg-ground/70 p-5">
-          <h3 className="text-h2">{f.title}</h3>
-          <p className="text-body">{f.text}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PhoneSteps() {
-  return (
-    <section aria-labelledby="how-h" className="flex flex-col gap-3 pt-4">
-      <h2 id="how-h" className="text-h2">
-        What MyCareOS does
-      </h2>
-      <ul className="flex flex-col gap-3">
-        {FEATURES.map((f) => (
-          <li key={f.title} className="rounded-card bg-ground/70 p-4">
-            <h3 className="text-body font-semibold">{f.title}</h3>
-            <p className="text-small">{f.text}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
