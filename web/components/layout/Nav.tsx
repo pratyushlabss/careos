@@ -48,13 +48,6 @@ const SIDE: Item[] = [
   { href: "/results/", label: "Results", icon: "results", match: ["/results", "/result", "/report", "/trends", "/upload"] },
   { href: "/track/", label: "Track", icon: "track", match: ["/track"] },
   { href: "/ask/", label: "Ask", icon: "ask", match: ["/ask"] },
-  { href: "/goals/", label: "Goals", icon: "target", match: ["/goals"] },
-  { href: "/workout/", label: "Workouts", icon: "gym", match: ["/workout"] },
-  { href: "/recovery/", label: "Recovery", icon: "recovery", match: ["/recovery"] },
-  { href: "/check-ups/", label: "Check-ups", icon: "calendar", match: ["/check-ups"] },
-  { href: "/visit/", label: "Visit prep", icon: "note", match: ["/visit"] },
-  { href: "/patterns/", label: "Your patterns", icon: "idea", match: ["/patterns"] },
-  { href: "/emergency-card/", label: "Emergency card", icon: "lock", match: ["/emergency-card"] },
 ];
 
 const SIDE_LOWER: Item[] = [

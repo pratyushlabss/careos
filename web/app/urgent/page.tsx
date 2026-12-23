@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui";
 
@@ -62,9 +61,6 @@ export default function UrgentPage() {
         </ul>
       </section>
 
-      <ButtonLink kind="secondary" href="/emergency-card/" full className="mt-8">
-        Show my emergency card
-      </ButtonLink>
       <p className="mt-6 text-small text-muted">MyCareOS cannot call for help or tell you whether you are safe to wait. If you are unsure, call.</p>
     </main>
   );

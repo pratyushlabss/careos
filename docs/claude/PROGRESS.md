@@ -11,15 +11,26 @@ The mycareos agents in `.claude/agents/` were created mid-session, so they don't
 | 1 Foundation | **Done** (commit "Stage 1") | git, tokens + dark mode (Light / Dark / Match my phone), Figma Button states, tabular numbers, shadows and blur removed, new tabs (Today, Results, Track, Ask, More), side nav, transitions (tabs dissolve 150 ms, push 250 ms), component folders `components/{ui,health,layout,three}`, `features/`, `lib/three/`, Settings page (theme, 3D switch, reduce motion), offline outbox (`lib/offline.ts`), Urgent help page outside the sign-in shell plus a service worker that keeps only `/urgent/` and `/emergency-card/` offline |
 | 2 Data | **Done** (commit "Stage 2") | `002_health_system.sql` adds 12 tables with RLS and extends profiles, vitals, medicines, reminders and events. `guidance.py` holds 29 rules (id, reason, source, review date, `clinician_reviewed: False`). About 40 new routes are listed in `docs/claude/API-V3.md`. Seed matches Figma. Types generated into `web/lib/api-schema.d.ts` |
 | 3 3D | **Done** (commit "Stage 3 (part)") | `web/lib/three/tubes.js` is byte-identical to the prototype. Dumbbell and day tubes share its materials. React wrappers (`TubeRack3D`, `Dumbbell3D`, `DayTubes3D`) show the flat version when 3D is off, WebGL is missing or the device is slow. Lazy 3D chunks total 151,969 B gzip. Marketing page: 3D scroll story, then How it works, Safety, For doctors, Closing, Footer (5:166). Still to wire: Trends "See in 3D", Workout dumbbell, desktop Today day tubes (stages 4–5) |
-| 4 Core screens | in progress (frontend agent) | data layer for all v3 routes, then the Stage 4 screens |
-| 5 Help | not started | |
-| 6 Connect | not started | |
-| 7 Finish | not started | |
+| 4 Core screens | **Partly done** | Done: Urgent help (static, offline), marketing page, `/results` (shows the existing results screen), `/track` (links to the existing trackers), Settings. Not built: Today redesign, Report explained, check-in, blood pressure week, symptoms, Emergency card, and the web data layer for the v3 routes (the backend routes exist and are tested). Work stopped early at the user's request ("finish fast") |
+| 5 Help | not started (stopped early at the user's request) | |
+| 6 Connect | not started (stopped early at the user's request) | |
+| 7 Finish | not started (stopped early at the user's request) | |
 
 ### Stage 1 checks (real results)
 - `tsc --noEmit`: pass. `eslint .`: pass. `npm run build` (sample data on): pass, 18 static routes.
 - The designer agent computed the contrast of every text and focus token pair in light and dark (table in `docs/design/figma-notes.md`).
 - Not yet seen in a browser: dark mode. That check is part of the Stage 7 screen review.
+
+### Final state (session stopped early)
+- `tsc`, `eslint` and `npm run build` (sample on): pass, 20 static routes.
+- Chrome smoke test at 360 and 1440 px, light and dark, on 10 pages: no sideways scroll and no console errors.
+- The side nav was cut back to screens that exist. Links to unbuilt screens were removed so nothing 404s.
+- **Next session, in this order:**
+  1. Web data layer: `lib/api.ts` and `lib/sample.ts` for the routes in `API-V3.md`, sample values updated to match Figma.
+  2. The Stage 4 screens.
+  3. Stage 5 (workout with `Dumbbell3D`, goals, recovery, visit prep, check-ups, patterns, Ask actions, Sunday review, search).
+  4. Stage 6 (imports, offline sync wiring, family).
+  5. Stage 7 (Playwright tests, checker review, README demo script).
 
 ### Stage 2 checks (real results)
 - `ruff check .`: All checks passed. `pytest`: 326 passed (135 before).
