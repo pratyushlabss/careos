@@ -1,0 +1,33 @@
+marker_code,marker_name,loinc,area,standard_unit,min_change
+hba1c,HbA1c,4548-4,Diabetes,%,0.3
+glucose_fasting,Fasting glucose,1558-6,Diabetes,mg/dL,10
+glucose_pp,Post-meal glucose,1521-4,Diabetes,mg/dL,15
+total_cholesterol,Total cholesterol,2093-3,Heart,mg/dL,15
+ldl,LDL cholesterol,13457-7,Heart,mg/dL,15
+hdl,HDL cholesterol,2085-9,Heart,mg/dL,5
+triglycerides,Triglycerides,2571-8,Heart,mg/dL,20
+haemoglobin,Haemoglobin,718-7,Blood,g/dL,0.8
+wbc,White blood cells,6690-2,Blood,10^3/uL,1.5
+platelets,Platelets,777-3,Blood,10^3/uL,40
+rbc,Red blood cells,789-8,Blood,10^6/uL,0.3
+hematocrit,Haematocrit,4544-3,Blood,%,3
+mcv,MCV,787-2,Blood,fL,4
+ferritin,Ferritin,2276-4,Blood,ng/mL,15
+creatinine,Creatinine,2160-0,Kidneys,mg/dL,0.2
+bun,Blood urea nitrogen,3094-0,Kidneys,mg/dL,4
+egfr,eGFR,98979-8,Kidneys,mL/min/1.73m2,8
+uric_acid,Uric acid,3084-1,Kidneys,mg/dL,0.8
+urine_acr,Urine albumin-creatinine ratio,9318-7,Kidneys,mg/g,10
+sodium,Sodium,2951-2,Salts and minerals,mmol/L,3
+potassium,Potassium,2823-3,Salts and minerals,mmol/L,0.4
+calcium,Calcium,17861-6,Salts and minerals,mg/dL,0.4
+alt,ALT (SGPT),1742-6,Liver,U/L,10
+ast,AST (SGOT),1920-8,Liver,U/L,10
+alp,Alkaline phosphatase,6768-6,Liver,U/L,20
+bilirubin_total,Total bilirubin,1975-2,Liver,mg/dL,0.4
+albumin,Albumin,1751-7,Liver,g/dL,0.4
+tsh,TSH,3016-3,Thyroid,mIU/L,0.5
+free_t4,Free T4,3024-7,Thyroid,ng/dL,0.2
+vitamin_d,Vitamin D,62292-8,Vitamins,ng/mL,5
+vitamin_b12,Vitamin B12,2132-9,Vitamins,pg/mL,50
+crp,CRP,1988-5,Inflammation,mg/L,2

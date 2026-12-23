@@ -1,0 +1,15 @@
+# All connection details come from environment variables (GitHub Actions secrets in production).
+# Supabase: use the session pooler host, port 5432, user postgres.<project-ref>, sslmode require.
+mycareos:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      user: "{{ env_var('PGUSER') }}"
+      password: "{{ env_var('PGPASSWORD', '') }}"
+      dbname: "{{ env_var('PGDATABASE', 'postgres') }}"
+      schema: analytics
+      sslmode: "{{ env_var('PGSSLMODE', 'prefer') }}"
+      threads: 2

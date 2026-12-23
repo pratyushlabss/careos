@@ -1,0 +1,11 @@
+# Lint settings for the dashboard and pipeline scripts. backend/pyproject.toml has the backend's own copy.
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv", "web", "pipeline/target"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[lint.isort]
+known-first-party = ["app", "tests"]

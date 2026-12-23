@@ -1,0 +1,18 @@
+/* Merge into docs/design/tokens.css. Values come from the Figma file (Colours: Light and Dark modes). */
+@theme {
+  --radius-panel: 20px;
+  --duration-tab: 150ms;
+  --duration-screen: 250ms;
+  --duration-story: 900ms;
+  --ease-figma-out: cubic-bezier(0, 0, 0.58, 1);
+  --ease-figma-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f3eefa; --color-muted: #bdb1d1; --color-line: #43365c; --color-ground: #17111f;
+  --color-tint: #241b33; --color-lavender: #3a2a57; --color-primary: #bfa3ec; --color-primary-deep: #d8c7f1;
+  --color-good: #7fd6a3; --color-good-tint: #173626; --color-good-zone: #2e7a50;
+  --color-warn: #f3be6b; --color-warn-tint: #3d2a0c; --color-warn-zone: #8a6420;
+  --color-bad: #ff9f97; --color-bad-tint: #451a18; --color-cap-gold: #d99a1c; --color-cap-grey: #9c98ab;
+}
+/* Text on primary, primary-deep, ink, warn or bad always uses --color-ground, so it flips correctly in dark mode. */

@@ -1,0 +1,1 @@
+{"z_threshold": 3.0, "min_history": 7, "window": 30, "floors": {"heart_rate": 4.0, "systolic": 6.0, "diastolic": 4.0, "spo2": 1.0, "weight_kg": 0.6}}

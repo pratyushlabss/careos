@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyCareOS</title>
+<meta name="claude:search" content="Interactive website and working demo for MyCareOS, a student health-records project. A 3D rack of blood tubes acts as a chart: liquid height is the test result and a green shelf is the normal limit. Visitors switch tests, scroll through the story, then try the app: results, adding a report, asking questions and sharing with a doctor. Lavender and purple design, made-up patient.">
+<meta name="description" content="Upload lab reports, see how each result changes over time, and share one clear page with your doctor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d1530;--muted:#5a5170;--line:#dad3e6;--ground:#fff;--tint:#f5f1fb;--lav:#d8c7f1;--pri:#5b3a8c;--deep:#3a2160;--good:#156c3f;--goodt:#ddf2e5;--goodz:#9bd5b3;--warn:#8f5300;--warnt:#fbebd0;--warnz:#f0c67e;--bad:#b3261e;--badt:#fbe3e1}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 "Anek Latin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:700;line-height:1.04;text-wrap:balance;letter-spacing:-.01em}h2{font-size:clamp(34px,5vw,52px)}h3{font-size:21px;line-height:1.25;font-weight:600}
+a{color:var(--pri)}button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 20px;border-radius:12px;border:1.5px solid var(--pri);background:var(--pri);color:#fff;font-weight:600;text-decoration:none}.btn:hover{background:var(--deep);border-color:var(--deep)}
+.btn.dark{background:var(--ink);border-color:var(--ink)}.btn.dark:hover{background:var(--deep)}.btn.line{background:#fff;color:var(--pri)}.btn.line:hover{background:var(--tint)}
+.btn:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}.small{font-size:15px;line-height:1.4}.muted{color:var(--muted)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,48px)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{position:absolute;z-index:5;inset:0 0 auto}header .btn{flex:none;white-space:nowrap}header .wrap{display:flex;align-items:center;gap:8px 28px;padding-block:18px}header b{font-size:22px;color:var(--deep);margin-right:auto}header a:not(.btn){color:var(--ink);text-decoration:none;padding:12px 0}header a:not(.btn):hover{text-decoration:underline}
+@media(max-width:620px){header a:not(.btn){display:none}}
+.story{height:320svh;background:var(--lav);position:relative}.stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none}.stage.held{cursor:grabbing}
+.copy{position:absolute;z-index:3;inset:0;pointer-events:none}.copy .wrap{height:100%;position:relative}
+.step{position:absolute;left:clamp(16px,4vw,48px);top:50%;translate:0 -50%;width:min(470px,40vw);display:grid;gap:18px;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}.step.on{opacity:1;visibility:visible}.step.on>*{pointer-events:auto}
+.step h1{font-size:clamp(40px,5.4vw,72px)}.step h2{font-size:clamp(34px,4.2vw,54px)}.row{display:flex;flex-wrap:wrap;gap:12px}
+.pick{position:absolute;z-index:4;bottom:22px;left:0;right:0}.pick .wrap{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.pick button{min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid transparent;background:#fff;font-weight:600}.pick button:hover{border-color:var(--pri)}.pick button[aria-pressed=true]{background:var(--pri);color:#fff}
+.tag{position:absolute;left:0;top:0;z-index:2;font-weight:700;font-size:clamp(18px,2vw,26px);line-height:1.1;white-space:nowrap;pointer-events:none;padding:4px 8px;border-radius:8px}.tag[data-status=out]{background:var(--bad);color:#fff}.tag[data-status=bo]{background:var(--warn);color:#fff}
+.tag.limit{font-size:16px;font-weight:600;background:var(--good);color:#fff;transition:opacity .25s}
+.nogl{position:absolute;right:6vw;top:30%;display:flex;gap:18px;align-items:flex-end}
+@media(max-width:900px){.step{top:auto;bottom:88px;translate:none;width:auto;right:16px;gap:12px}.step p{font-size:16px}.pick .wrap{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-block:3px}.pick button{flex:none}.stage{min-height:620px}}
+</style>
+<header><div class="wrap"><b>MyCareOS</b><a href="#try">Try it</a><a href="#safety">Safety</a><a class="btn line" href="#try">Open the demo</a></div></header>
+<main>
+<section class="story" id="story" aria-label="How MyCareOS shows change">
+ <div class="stage" id="stage" tabindex="0" role="group" aria-label="3D blood tubes. Use the left and right arrow keys to turn them.">
+  <div class="copy"><div class="wrap">
+   <div class="step on"><h1>See how your health is changing</h1><p>Upload your lab reports. MyCareOS lines up every result, shows what moved, and explains it in plain words.</p><div class="row"><a class="btn dark" href="#try">Open the demo</a></div><p class="small">Drag the tubes, or pick a test. All results belong to a made-up patient.</p></div>
+   <div class="step"><h2>The green shelf is the normal limit</h2><p id="s2"></p></div>
+   <div class="step"><h2 id="s3h"></h2><p id="s3p"></p><div class="row"><a class="btn dark" href="#try">See it in the app</a></div></div>
+  </div></div>
+  <div class="pick"><div class="wrap" id="pick" role="group" aria-label="Choose a test"></div></div>
+  <p id="say" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+ </div>
+</section>
+<style>
+#try{padding-block:clamp(64px,9vw,112px)}#try>.wrap>h2{margin-bottom:12px}.app{margin-top:36px;display:grid;grid-template-columns:216px minmax(0,1fr);border:1.5px solid var(--ink);border-radius:20px;overflow:hidden;min-height:640px}
+.app nav{background:var(--tint);padding:20px 12px;display:grid;gap:4px;align-content:start}.app nav button{display:flex;gap:12px;align-items:center;min-height:48px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left}.app nav button:hover{background:#fff}.app nav button[aria-current]{background:var(--pri);color:#fff}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.view{padding:clamp(18px,3vw,36px);display:grid;gap:24px;align-content:start}.view>h3:first-child{font-size:28px}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,48px)}
+.note{display:flex;gap:12px;padding:16px;border-radius:12px;background:var(--badt)}.note svg{color:var(--bad)}.note.w{background:var(--warnt)}.note.w svg{color:var(--warn)}.note.g{background:var(--goodt)}.note.g svg{color:var(--good)}
+.res{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center;width:100%;padding:16px 10px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}.res:hover{background:var(--tint)}.res[aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--pri);border-radius:12px;border-color:transparent}.res b{font-weight:600}.res strong{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.res>*{pointer-events:none}.res .bar,.res .st{grid-column:1/-1}.st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;color:var(--muted)}
+.bar{position:relative;height:10px;border-radius:5px;background:var(--line);display:block;margin-block:6px}.bar i{position:absolute;top:0;bottom:0}.bar u{position:absolute;top:-5px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid #fff}
+.chip{display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border-radius:6px;font-weight:500;font-size:15px}.chip svg{width:16px;height:16px}.chip.in{background:var(--goodt);color:var(--good)}.chip.bo{background:var(--warnt);color:var(--warn)}.chip.out{background:var(--badt);color:var(--bad)}
+.tube{width:14px;height:26px;position:relative;display:block}.tube::before{content:"";position:absolute;inset:6px 2px 0;border:1.25px solid var(--ink);border-radius:0 0 5px 5px;background:linear-gradient(#fff 35%,var(--bad) 0)}.tube::after{content:"";position:absolute;inset:0 0 auto;height:7px;border-radius:2px;background:var(--c)}
+#chart{display:block;width:100%;height:270px;overflow:visible}#chart text{font-size:13px;fill:var(--muted)}#chart .v{font-size:17px;font-weight:600;fill:var(--ink)}
+.field{display:grid;gap:4px;font-weight:500;font-size:15px}.field input,.field select{min-height:48px;padding:8px 12px;border:1.5px solid var(--muted);border-radius:12px;background:#fff;font-size:16px;width:100%}.fix{border-color:var(--warn)!important;border-width:2px!important}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.q{background:var(--pri);color:#fff;padding:12px 16px;border-radius:12px;font-weight:600;justify-self:end;max-width:36em}.a{display:grid;gap:8px;max-width:44em}.src{display:inline-flex;gap:8px;align-items:center;background:var(--tint);color:var(--pri);padding:8px 12px;border-radius:12px;font-size:15px;font-weight:500}.src svg{width:20px;height:20px}
+.sugg{min-height:44px;border:1.5px solid var(--muted);background:#fff;border-radius:12px;padding:8px 14px}.sugg:hover{border-color:var(--pri);background:var(--tint)}
+.doc{border:1.5px solid var(--line);border-radius:12px;overflow:hidden}.doc header b{color:#fff;font-size:18px}.doc header{position:static;background:var(--deep);color:#fff;padding:16px}.doc>div{padding:4px 16px 12px}.tick{display:flex;gap:12px;align-items:flex-start}.tick input{width:24px;height:24px;accent-color:var(--pri);flex:none}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.app nav{grid-template-columns:repeat(4,1fr);order:2;border-top:1px solid var(--line);padding:8px;position:sticky;bottom:0;z-index:2}.app nav button{flex-direction:column;gap:2px;font-size:14px;padding:6px 2px;text-align:center;justify-content:center}.app nav button:hover{background:none}.app nav button[aria-current]:hover{background:var(--pri)}.app{overflow:clip}.cols,.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="try"><div class="wrap"><h2>Try it with Asha’s results</h2><p>This demo works in your browser. Nothing you type is sent anywhere or saved.</p>
+<div class="app"><nav id="nav" aria-label="Demo screens"></nav><div class="view" id="view" aria-live="polite"></div></div></div></section>
+<style>#safety{background:var(--deep);color:#fff;padding-block:clamp(64px,9vw,112px)}#safety .wrap{display:grid;gap:48px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}.three p{color:var(--lav);margin-top:8px}#safety :focus-visible{outline-color:var(--lav)}@media(max-width:760px){.three{grid-template-columns:minmax(0,1fr)}}
+.end{background:var(--lav);padding-block:clamp(56px,8vw,96px)}.end .wrap{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center;justify-content:space-between}.end h2{max-width:15em}footer .wrap{display:flex;flex-wrap:wrap;gap:8px 48px;justify-content:space-between;padding-block:28px}</style>
+<section id="safety"><div class="wrap"><h2>AI explains. Rules alert. Doctors decide.</h2><div class="three"><div><h3>No guesses about your health</h3><p>Alerts come only from written medical limits, never from an AI model.</p></div><div><h3>Every answer shows its source</h3><p>Each one names the lab reports it used, so you can check them.</p></div><div><h3>Your data stays yours</h3><p>Share for 1 to 30 days, turn a link off at any time, or delete everything.</p></div></div></div></section>
+<section class="end"><div class="wrap"><h2>Walk into your next visit with one clear page</h2><a class="btn dark" href="#try">Open the demo</a></div></section>
+</main>
+<footer class="small muted"><div class="wrap"><p>MyCareOS explains results. It does not diagnose. In an emergency call 112 (India) or 000 (Australia).</p><p>A student project at Guru Nanak College</p></div></footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body></html>

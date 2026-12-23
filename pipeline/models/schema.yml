@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: bronze_reports
+    columns:
+      - name: report_id
+        tests: [not_null, unique]
+      - name: reader
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["pdf_text", "groq_vision", "nvidia_vision", "manual", "seed"]
+
+  - name: silver_results
+    description: One row per confirmed result with LOINC and standard unit.
+    columns:
+      - name: result_id
+        tests: [not_null, unique]
+      - name: marker_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('markers')
+                field: marker_code
+      - name: loinc
+        tests: [not_null]
+      - name: value
+        tests: [not_null]
+      - name: taken_on
+        tests: [not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["in_range", "borderline", "out_of_range"]
+
+  - name: latest_status
+    tests:
+      - unique:
+          arguments:
+            column_name: "person_key || ':' || marker_code"
+    columns:
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["in_range", "borderline", "out_of_range"]
+
+  - name: marker_trends
+    tests:
+      - unique:
+          arguments:
+            column_name: "person_key || ':' || marker_code"
+    columns:
+      - name: direction
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["rising", "falling", "stable", "insufficient"]
+
+  - name: out_of_range_rates
+    tests:
+      - unique:
+          arguments:
+            column_name: "marker_code || ':' || month::text"
+    columns:
+      - name: n_results
+        tests: [not_null]
+
+  - name: extraction_accuracy
+    tests:
+      - unique:
+          arguments:
+            column_name: "reader || ':' || month::text"
+    columns:
+      - name: reader
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["pdf_text", "groq_vision", "nvidia_vision"]
+
+seeds:
+  - name: markers
+    description: The 32 tests from backend/app/catalog.py (written by scripts/export_markers.py).
+    columns:
+      - name: marker_code
+        tests: [not_null, unique]
+      - name: loinc
+        tests: [not_null, unique]

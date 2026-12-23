@@ -1,0 +1,85 @@
+/*
+ * MyCareOS design tokens, taken from the Figma variables in the "Style and components" frame (2:45).
+ * Imported by web/app/globals.css. Tailwind 4 turns every --color-*, --spacing-*, --text-*, --radius-*
+ * entry into utilities (bg-primary, text-muted, rounded-card ...) and also emits them as CSS variables.
+ * The default Tailwind palette is removed so no colour can be used that is not a token.
+ */
+@theme {
+  --color-*: initial;
+
+  --color-ink: #1d1530;
+  --color-muted: #5a5170;
+  --color-line: #dad3e6;
+  --color-ground: #ffffff;
+  --color-tint: #f5f1fb;
+  --color-lavender: #d8c7f1;
+  --color-primary: #5b3a8c;
+  --color-primary-deep: #3a2160;
+
+  --color-good: #156c3f;
+  --color-good-tint: #ddf2e5;
+  --color-good-zone: #9bd5b3;
+  --color-warn: #8f5300;
+  --color-warn-tint: #fbebd0;
+  --color-warn-zone: #f0c67e;
+  --color-bad: #b3261e;
+  --color-bad-tint: #fbe3e1;
+
+  --color-cap-gold: #d99a1c;
+  --color-cap-grey: #8a8798;
+
+  /* Derived states (not in Figma): pressed and hover shades of existing tokens. */
+  --color-primary-hover: #4c2f78;
+  --color-tint-hover: #ece5f7;
+  --color-scrim: rgb(29 21 48 / 0.4);
+
+  --font-sans: "Anek Latin Variable", "Anek Latin", system-ui, sans-serif;
+
+  /* Type scale: size / line height / weight from the Figma text styles. */
+  --text-display: 40px;
+  --text-display--line-height: 42px;
+  --text-display--font-weight: 700;
+  --text-display-lg: 64px;
+  --text-display-lg--line-height: 66px;
+  --text-display-lg--font-weight: 700;
+  --text-h1: 28px;
+  --text-h1--line-height: 34px;
+  --text-h1--font-weight: 600;
+  --text-h1-lg: 40px;
+  --text-h1-lg--line-height: 44px;
+  --text-h1-lg--font-weight: 600;
+  --text-h2: 20px;
+  --text-h2--line-height: 26px;
+  --text-h2--font-weight: 600;
+  --text-value: 24px;
+  --text-value--line-height: 28px;
+  --text-value--font-weight: 600;
+  --text-value-lg: 40px;
+  --text-value-lg--line-height: 44px;
+  --text-value-lg--font-weight: 700;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-small: 14px;
+  --text-small--line-height: 20px;
+  --text-small--font-weight: 500;
+  --text-nav: 13px;
+  --text-nav--line-height: 16px;
+  --text-nav--font-weight: 500;
+
+  /* Radii */
+  --radius-label: 6px;
+  --radius-chip: 8px;
+  --radius-card: 12px;
+  --radius-track: 5px;
+
+  /* Layout */
+  --breakpoint-wide: 900px;
+  --container-page: 1120px;
+  --container-read: 640px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Spacing tokens from Figma (4, 8, 12, 16, 20, 48) are the 4 px Tailwind scale: p-1 = 4, p-2 = 8,
+   p-3 = 12, p-4 = 16, p-5 = 20, p-12 = 48. Tailwind's default --spacing: 4px already matches. */

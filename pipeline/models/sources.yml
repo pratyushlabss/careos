@@ -1,0 +1,8 @@
+version: 2
+sources:
+  - name: app
+    schema: public
+    description: Tables written by the MyCareOS API (supabase/migrations/001_init.sql).
+    tables:
+      - name: reports
+      - name: results

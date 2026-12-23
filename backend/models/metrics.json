@@ -1,0 +1,24 @@
+{
+  "normaliser": {
+    "train_rows": 3868,
+    "typo_test_rows": 3136,
+    "typo_test_accuracy": 0.9971,
+    "handwritten_accuracy": 1.0,
+    "handwritten_n": 45,
+    "handwritten_misses": {},
+    "junk_rejected_of_5": 5
+  },
+  "anomaly": {
+    "z_threshold": 3.0,
+    "test_precision": 0.9424,
+    "test_recall": 0.9957,
+    "test_f1": 0.9683
+  },
+  "trend": {
+    "t_threshold": 2.0,
+    "test_precision": 1.0,
+    "test_recall": 1.0,
+    "test_f1": 1.0
+  },
+  "data": "synthetic, generated from catalog.py"
+}

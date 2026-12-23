@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import uuid
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..auth import User, current_user, owned_profile
+from ..db import get_db
+from ..models import Profile, Share, aware, now
+from ..services import (
+    audit,
+    event_json,
+    medicine_json,
+    profile_json,
+    reminder_json,
+    report_json,
+    vital_json,
+)
+from ..storage import get_storage
+from ..summary import build_summary
+from .insights import pdf_response
+
+router = APIRouter(tags=["sharing"])
+GONE = "This link has expired or was revoked. Ask the person who shared it for a new link."
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def share_json(s: Share) -> dict:
+    t = now()
+    active = s.revoked_at is None and aware(s.expires_at) > t
+    return {"id": s.id, "created_at": aware(s.consented_at).isoformat(), "expires_at": aware(s.expires_at).isoformat(),
+            "revoked_at": aware(s.revoked_at).isoformat() if s.revoked_at else None, "active": active}
+
+
+class ShareIn(BaseModel):
+    days: int = Field(ge=1, le=30)
+    consent: bool = False
+
+
+@router.post("/profiles/{pid}/shares", status_code=201)
+def create_share(body: ShareIn, profile: Profile = Depends(owned_profile), user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    if not body.consent:
+        raise HTTPException(422, "Tick the consent box to agree to share this summary, then create the link.")
+    token = secrets.token_urlsafe(32)
+    s = Share(profile_id=profile.id, token_hash=token_hash(token), consented_at=now(),
+              expires_at=now() + timedelta(days=body.days))
+    db.add(s)
+    db.flush()
+    audit(db, user.id, profile.id, "share", f"share {s.id} for {body.days} days")
+    db.commit()
+    return {**share_json(s), "token": token, "path": f"/shared#{token}"}
+
+
+@router.get("/profiles/{pid}/shares")
+def list_shares(profile: Profile = Depends(owned_profile), db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.scalars(select(Share).where(Share.profile_id == profile.id).order_by(Share.consented_at.desc())).all()
+    return [share_json(s) for s in rows]
+
+
+@router.delete("/profiles/{pid}/shares/{sid}", status_code=204)
+def revoke_share(sid: str, profile: Profile = Depends(owned_profile), user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> Response:
+    msg = "We could not find that link. Refresh the page and try again."
+    try:
+        sid = str(uuid.UUID(sid))
+    except ValueError:
+        raise HTTPException(404, msg) from None
+    s = db.scalar(select(Share).where(Share.id == sid, Share.profile_id == profile.id))
+    if s is None:
+        raise HTTPException(404, msg)
+    if s.revoked_at is None:
+        s.revoked_at = now()
+        audit(db, user.id, profile.id, "revoke", f"share {s.id}")
+        db.commit()
+    return Response(status_code=204)
+
+
+def _shared_profile(db: Session, token: str) -> Profile:
+    if not token or len(token) > 200:
+        raise HTTPException(404, GONE)
+    s = db.scalar(select(Share).where(Share.token_hash == token_hash(token)))
+    if s is None or s.revoked_at is not None or aware(s.expires_at) <= now():
+        raise HTTPException(404, GONE)
+    profile = db.get(Profile, s.profile_id)
+    audit(db, None, profile.id, "shared_view", f"share {s.id}")
+    db.commit()
+    profile._share_expires = aware(s.expires_at).isoformat()
+    return profile
+
+
+@router.get("/shared/{token}")
+def shared_summary(token: str, db: Session = Depends(get_db)) -> dict:
+    profile = _shared_profile(db, token)
+    return {**build_summary(db, profile), "expires_at": profile._share_expires}
+
+
+@router.get("/shared/{token}/summary.pdf")
+def shared_pdf(token: str, db: Session = Depends(get_db)) -> Response:
+    profile = _shared_profile(db, token)
+    return pdf_response(build_summary(db, profile))
+
+
+@router.get("/me/export")
+def export_me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
+    out = []
+    for p in db.scalars(select(Profile).where(Profile.user_id == user.id)):
+        out.append({**profile_json(p), "consent_at": aware(p.consent_at).isoformat(),
+                    "reports": [report_json(r, with_rows=True) | {"raw_json": r.raw_json} for r in p.reports],
+                    "vitals": [vital_json(v) for v in p.vitals],
+                    "medicines": [medicine_json(m) | {"doses": [d.taken_on.isoformat() for d in m.doses]}
+                                  for m in p.medicines],
+                    "reminders": [reminder_json(r) for r in p.reminders], "events": [event_json(e) for e in p.events],
+                    "shares": [share_json(s) for s in p.shares]})
+    audit(db, user.id, None, "export", f"{len(out)} profiles")
+    db.commit()
+    body = json.dumps({"exported_at": now().isoformat(), "profiles": out}, indent=2)
+    return Response(body, media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="mycareos-export.json"'})
+
+
+@router.delete("/me/data", status_code=204)
+def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
+    storage = get_storage()
+    profiles = db.scalars(select(Profile).where(Profile.user_id == user.id)).all()
+    for p in profiles:
+        for r in p.reports:
+            if r.storage_path:
+                storage.delete(r.storage_path)
+        db.delete(p)
+    audit(db, user.id, None, "delete", f"all data: {len(profiles)} profiles")
+    db.commit()
+    return Response(status_code=204)

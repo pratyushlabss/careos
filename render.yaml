@@ -1,0 +1,35 @@
+# Render Blueprint: the API on the free plan in Singapore, one worker.
+services:
+  - type: web
+    name: mycareos-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python -m ml.train
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: AUTH_MODE
+        value: supabase # use "demo" for a public demo with sample data and no accounts
+      - key: STORAGE_MODE
+        value: supabase
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Supabase session pooler connection string
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false # your Cloudflare Pages address, for example https://mycareos.pages.dev
