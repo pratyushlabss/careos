@@ -56,7 +56,7 @@ jobs:
             pipeline/requirements.txt
             dashboard/requirements.txt
       - name: Apply the migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/ci_shim.sql -f supabase/migrations/001_init.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/ci_shim.sql -f supabase/migrations/001_init.sql -f supabase/migrations/002_health_system.sql
       - run: pip install -r backend/requirements-dev.txt
       - name: API tests against PostgreSQL
         working-directory: backend

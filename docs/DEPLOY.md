@@ -50,7 +50,7 @@ Set aside about an hour. You need a GitHub account and an email address. Menus o
 
 1. Go to supabase.com → **Start your project** → sign in with GitHub.
 2. Click **New project**. Name: `mycareos`. Set a strong **Database password** and save it in a password manager. **Region: Southeast Asia (Singapore)**. Plan: **Free**. Click **Create new project** and wait about two minutes.
-3. Left menu → **SQL Editor** → **New query**. Open `supabase/migrations/001_init.sql` from this repo, copy all of it, paste it in, and click **Run**. You should see "Success. No rows returned".
+3. Left menu → **SQL Editor** → **New query**. Open `supabase/migrations/001_init.sql` from this repo, copy all of it, paste it in, and click **Run**. You should see "Success. No rows returned". Then do the same with `supabase/migrations/002_health_system.sql` (the version 3 tables for tracking, workouts, recovery, visits and the emergency card).
 4. Left menu → **Storage** → **New bucket**. Name: `reports`. Leave **Public bucket** OFF. Click **Create**.
 5. Left menu → **Authentication** → **Sign In / Providers** → make sure **Email** is enabled.
 6. **Authentication → JWT Keys** (sometimes under **Project Settings → JWT Keys**): MyCareOS checks sign-in tokens with your project's public signing keys (ES256 or RS256). New projects use these already. If the page says you are on the legacy JWT secret, click **Migrate to JWT signing keys** and follow the steps.

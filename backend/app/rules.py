@@ -1,4 +1,6 @@
 """Alerts. The only source of alerts: confirmed results, vitals thresholds and reminders.
+Each alert's `rule` is a rule id in app/guidance.py, and `guidance` carries its reason and source.
+No AI or ML output is read here.
 
 urgent    a result outside its critical limits taken within 30 days; BP >= 180 systolic or
           >= 120 diastolic; SpO2 < 90 (latest reading within 7 days)
@@ -14,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .catalog import MARKERS
+from .guidance import bp_urgent, ref, spo2_urgent
 from .models import Profile, Reminder, Result, Vital, aware, now
 from .services import by_marker, confirmed_results
 from .standardise import fmt, is_critical
@@ -28,7 +31,7 @@ def _alert(level: str, rule: str, title: str, text: str, **extra) -> dict:
     if level == "urgent" and not text.endswith(URGENT_TAIL):
         text = f"{text} {URGENT_TAIL}"
     base = {"level": level, "rule": rule, "title": title, "text": text, "marker_code": None, "value": None,
-            "unit": None, "report_id": None, "taken_on": None}
+            "unit": None, "report_id": None, "taken_on": None, "guidance": ref(rule)}
     return {**base, **extra}
 
 
@@ -78,12 +81,12 @@ def vital_alerts(latest: Vital | None, at=None) -> list[dict]:
         return []
     out, when = [], aware(latest.taken_at).date().isoformat()
     sys_, dia = latest.systolic, latest.diastolic
-    if (sys_ is not None and sys_ >= 180) or (dia is not None and dia >= 120):
+    if bp_urgent(sys_, dia):
         bp = f"{_n(sys_)}/{_n(dia)}"
         out.append(_alert("urgent", "bp_very_high", f"Blood pressure {bp} is very high",
                           f"A blood pressure of {bp} mmHg is very high. Sit quietly for five minutes and "
                           "measure again.", value=sys_ if sys_ and sys_ >= 180 else dia, unit="mmHg", taken_on=when))
-    if latest.spo2 is not None and latest.spo2 < 90:
+    if spo2_urgent(latest.spo2):
         out.append(_alert("urgent", "spo2_low", f"Oxygen level {latest.spo2:g}% is low",
                           f"An oxygen level of {latest.spo2:g}% is low. Check the reading again while resting.",
                           value=latest.spo2, unit="%", taken_on=when))

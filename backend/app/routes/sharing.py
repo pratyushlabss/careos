@@ -4,7 +4,7 @@ import hashlib
 import json
 import secrets
 import uuid
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -28,6 +28,32 @@ from ..summary import build_summary
 from .insights import pdf_response
 
 router = APIRouter(tags=["sharing"])
+
+
+def _plain(row, skip: tuple = ("profile_id",)) -> dict:
+    out = {}
+    for col in row.__table__.columns:
+        if col.name in skip:
+            continue
+        v = getattr(row, col.name)
+        out[col.name] = aware(v).isoformat() if isinstance(v, datetime) else v.isoformat() \
+            if isinstance(v, date) else v
+    return out
+
+
+def health_export(p: Profile) -> dict:
+    """Every version 3 table for one profile (002_health_system.sql)."""
+    return {
+        "daily_logs": [_plain(x) for x in p.daily_logs],
+        "workouts": [_plain(w) | {"sets": [_plain(s) for s in w.sets]} for w in p.workouts],
+        "recovery_plans": [_plain(r) | {"steps": [_plain(s) for s in r.steps],
+                                        "pain_logs": [_plain(x) for x in r.pain_logs]} for r in p.recovery_plans],
+        "symptoms": [_plain(x) for x in p.symptoms],
+        "goals": [_plain(x) for x in p.goals],
+        "check_ups": [_plain(x) for x in p.check_ups],
+        "visits": [_plain(v) | {"questions": [_plain(q) for q in v.questions]} for v in p.visits],
+        "emergency_cards": [_plain(x) for x in p.emergency_cards],
+    }
 GONE = "This link has expired or was revoked. Ask the person who shared it for a new link."
 
 
@@ -121,7 +147,7 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
                     "medicines": [medicine_json(m) | {"doses": [d.taken_on.isoformat() for d in m.doses]}
                                   for m in p.medicines],
                     "reminders": [reminder_json(r) for r in p.reminders], "events": [event_json(e) for e in p.events],
-                    "shares": [share_json(s) for s in p.shares]})
+                    "shares": [share_json(s) for s in p.shares], **health_export(p)})
     audit(db, user.id, None, "export", f"{len(out)} profiles")
     db.commit()
     body = json.dumps({"exported_at": now().isoformat(), "profiles": out}, indent=2)

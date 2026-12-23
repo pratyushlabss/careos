@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import auth
 from .config import get_settings
 from .db import init_db
-from .routes import care, insights, mlapi, profiles, reports, sharing
+from .routes import care, insights, mlapi, move, plan, profiles, reports, sharing, track
 
 log = logging.getLogger("mycareos")
 
@@ -25,9 +25,10 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="MyCareOS API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="MyCareOS API", version="3.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_list, allow_credentials=False,
-                   allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                   allow_headers=["Authorization", "Content-Type"])
 
 
 @app.middleware("http")
@@ -87,5 +88,5 @@ def health() -> dict:
 
 
 app.include_router(auth.router)
-for r in (profiles, reports, care, insights, sharing, mlapi):
+for r in (profiles, reports, care, insights, sharing, mlapi, track, move, plan):
     app.include_router(r.router)

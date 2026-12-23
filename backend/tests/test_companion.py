@@ -58,7 +58,7 @@ def test_only_matching_confirmed_records_are_sent(client, user_a, monkeypatch):
     monkeypatch.setattr(ai, "complete", fake)
     r = ask(client, h, asha["id"], "How is my HbA1c?").json()
     assert r["mode"] == "groq" and "6.2" in r["answer"]
-    assert "HbA1c" in sent["msg"] and "Creatinine" not in sent["msg"] and "Ravi" not in sent["msg"]
+    assert "HbA1c" in sent["msg"] and "Creatinine" not in sent["msg"] and "Krishnan" not in sent["msg"]
     assert len(r["sources"]) == 6 and all("report_id" in s for s in r["sources"])
 
 

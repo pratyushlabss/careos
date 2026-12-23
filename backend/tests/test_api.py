@@ -239,10 +239,13 @@ def test_medicines_and_doses(client, user_a):
     url = f"/profiles/{asha['id']}/medicines"
     meds = client.get(url, headers=h).json()
     iron = next(m for m in meds if m["name"].startswith("Iron"))
-    assert iron["adherence_7d"] == {"taken": 5, "expected": 7, "percent": 71} and not iron["taken_today"]
-    r = client.post(f"{url}/{iron['id']}/doses", headers=h, json={})
+    # v3 seed (Figma): iron already taken today, 6 of the last 7 days; vitamin D3 not yet today
+    assert iron["adherence_7d"] == {"taken": 6, "expected": 7, "percent": 86} and iron["taken_today"]
+    vit = next(m for m in meds if m["name"] == "Vitamin D3")
+    assert not vit["taken_today"]
+    r = client.post(f"{url}/{vit['id']}/doses", headers=h, json={})
     assert r.status_code == 201 and r.json()["taken_today"] and r.json()["adherence_7d"]["taken"] == 6
-    assert client.post(f"{url}/{iron['id']}/doses", headers=h).json()["adherence_7d"]["taken"] == 6  # idempotent
+    assert client.post(f"{url}/{vit['id']}/doses", headers=h).json()["adherence_7d"]["taken"] == 6  # idempotent
     fut = {"taken_on": str(date.today() + timedelta(days=1))}
     assert client.post(f"{url}/{iron['id']}/doses", headers=h, json=fut).status_code == 422
     new = client.post(url, headers=h, json={"name": "Metformin", "dose": "500 mg", "schedule": "Daily"})

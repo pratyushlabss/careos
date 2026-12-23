@@ -1,5 +1,5 @@
 """Database engine and session. SQLite locally (tables created at start-up), PostgreSQL in production
-(tables come from supabase/migrations/001_init.sql)."""
+(tables come from supabase/migrations/001_init.sql and 002_health_system.sql)."""
 
 from __future__ import annotations
 
@@ -64,6 +64,29 @@ def init_db() -> None:
         from . import models  # noqa: F401
 
         Base.metadata.create_all(get_engine())
+        _add_missing_sqlite_columns()
+
+
+def _add_missing_sqlite_columns() -> None:
+    """A local SQLite file made before 002 lacks the new columns; add them so old demo data keeps working.
+    PostgreSQL gets them from supabase/migrations/002_health_system.sql."""
+    from sqlalchemy import inspect, text
+
+    engine = get_engine()
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(engine.dialect)}'
+                default = getattr(col.default, "arg", None)
+                if isinstance(default, bool):
+                    ddl += f" NOT NULL DEFAULT {int(default)}"
+                elif isinstance(default, str):
+                    ddl += " NOT NULL DEFAULT '" + default.replace("'", "''") + "'"
+                conn.execute(text(ddl))
 
 
 def reset_caches() -> None:
