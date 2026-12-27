@@ -1,0 +1,48 @@
+name: Train the health model
+
+# Runs ml/mycareos_ml.ipynb on GitHub's computers (free for public repositories).
+# The finished notebook, scores and saved models are in the "mycareos-ml-results" download.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ml/**", ".github/workflows/ml.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MYCAREOS_OUT: ${{ github.workspace }}/ml_output
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the notebook runner
+        run: |
+          pip install -q jupyter nbconvert ipykernel
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run every cell
+        run: |
+          [ -n "$KAGGLE_API_TOKEN" ] || unset KAGGLE_API_TOKEN
+          mkdir -p "$MYCAREOS_OUT"
+          jupyter nbconvert --to notebook --execute ml/mycareos_ml.ipynb \
+            --output-dir "$MYCAREOS_OUT" --output mycareos_ml_results.ipynb \
+            --ExecutePreprocessor.timeout=5400
+      - name: Show the results
+        if: always()
+        run: if [ -f "$MYCAREOS_OUT/summary.md" ]; then cat "$MYCAREOS_OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mycareos-ml-results
+          path: ml_output
