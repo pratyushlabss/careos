@@ -1,7 +1,10 @@
 """Phase 1: sign-in, ownership and seed data."""
 
+import json
+import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 
 import jwt
 import pytest
@@ -164,7 +167,7 @@ def _token(**over):
     ],
 )
 def test_bad_tokens_get_401(client, token):
-    r = client.get("/profiles", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/profiles", headers={"Authorization": f"Bearer {token}".strip()})
     assert r.status_code == 401
     assert r.json()["detail"].endswith(".")
 
@@ -250,3 +253,86 @@ def test_demo_users_are_separate(client):
     ha, pa = demo(client)
     hb, pb = demo(client)
     assert {p["id"] for p in pa}.isdisjoint({p["id"] for p in pb})
+
+
+# AUTH_MODE=both: demo and real accounts side by side ----------------------------------------------
+@pytest.fixture()
+def both(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app import auth
+    from app.config import get_settings
+
+    if url := os.environ.get("EDGE_SUPABASE_URL"):  # the Edge Function reads this project's public keys from here
+        key = edge_key(url)
+        return key, status_with(client, f"{url}/auth/v1")
+
+    monkeypatch.setenv("AUTH_MODE", "both")
+    monkeypatch.setenv("JWT_SECRET", SECRET)
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    get_settings.cache_clear()
+    key = ec.generate_private_key(ec.SECP256R1())
+    jwks = SimpleNamespace(get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key()))
+    monkeypatch.setattr(auth, "_jwks_client", lambda url: jwks)
+    return key, status_with(client, "https://x.supabase.co/auth/v1")
+
+
+def status_with(client, issuer):
+    def status(signing_key, algorithm, **changes):
+        claims = {"sub": str(uuid.uuid4()), "aud": "authenticated", "iss": issuer,
+                  "exp": datetime.now(UTC) + timedelta(hours=1), **changes}
+        token = jwt.encode(claims, signing_key, algorithm=algorithm)
+        return client.get("/profiles", headers={"Authorization": f"Bearer {token}"}).status_code
+
+    return status
+
+
+@lru_cache
+def edge_key(url):
+    """A made-up Supabase project: one signing key, with its public half served where the real one would be."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = {**json.loads(jwt.algorithms.ECAlgorithm.to_jwk(key.public_key())), "alg": "ES256", "use": "sig"}
+
+    class Keys(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"keys": [public]}).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", int(url.rsplit(":", 1)[1])), Keys)
+    Thread(target=server.serve_forever, daemon=True).start()
+    return key
+
+
+def test_both_accepts_demo_and_real_accounts(both, client):
+    key, status = both
+    assert status(key, "ES256") == 200
+    h, profiles = demo(client)
+    assert len(profiles) == 2
+
+
+def test_both_refuses_tokens_that_mix_the_two(both):
+    key, status = both
+    assert status(SECRET, "HS256") == 401  # real-account claims signed with the demo secret
+    assert status(key, "ES256", aud="mycareos-demo") == 401
+    assert status(key, "ES256", iss="https://evil.supabase.co/auth/v1") == 401
+    assert status("a-guess-a-guess-a-guess-a-guess-1234", "HS256", aud="mycareos-demo") == 401
+    assert status(None, "none") == 401
+
+
+def test_both_needs_a_private_secret():
+    from app.config import DEV_SECRET, Settings
+
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(auth_mode="both", jwt_secret=DEV_SECRET)

@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { ScanScene } from "@/components/three/Scenes";
 import { Icon } from "@/components/ui/Icon";
 import { ErrorState, Loading } from "@/components/ui/States";
 import { Card, Notice, PageHeader, Section } from "@/components/ui";
 import { api, ApiError, errorText } from "@/lib/api";
-import { fmtDateLong, plural, todayIso } from "@/lib/format";
+import { cleanName, fmtDate, fmtDateLong, plural, todayIso } from "@/lib/format";
+import { scanRow } from "@/lib/insight";
 import { useProfile } from "@/lib/profile";
 import type { CatalogMarker, Report } from "@/lib/types";
 import { useLoad, useSearchParam } from "@/lib/useApi";
@@ -53,7 +55,7 @@ export default function CheckReportPage() {
   if (rep.error) return <ErrorState message={rep.error} onRetry={rep.reload} />;
   if (!rep.data || !pid) return <Loading rows={3} />;
   if (rep.data.status === "confirmed") return <AlreadyConfirmed id={rep.data.id} />;
-  return <Review key={rep.data.id} pid={pid} report={rep.data} catalog={cat.data ?? []} />;
+  return <Review key={rep.data.id} pid={pid} person={cleanName(profile?.name ?? "")} report={rep.data} catalog={cat.data ?? []} />;
 }
 
 function AlreadyConfirmed({ id }: { id: string }) {
@@ -62,7 +64,7 @@ function AlreadyConfirmed({ id }: { id: string }) {
   return <Loading rows={2} />;
 }
 
-function Review({ pid, report, catalog }: { pid: string; report: Report; catalog: CatalogMarker[] }) {
+function Review({ pid, person, report, catalog }: { pid: string; person: string; report: Report; catalog: CatalogMarker[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(() => {
     const r = fromReport(report);
@@ -79,6 +81,20 @@ function Review({ pid, report, catalog }: { pid: string; report: Report; catalog
   const issues = rows.filter((r) => r.issue || r.open);
   const ready = rows.filter((r) => !r.issue && !r.open);
   const needHelp = rows.filter((r) => r.issue).length;
+  const [scanning, setScanning] = useState(true);
+
+  // The scene shows up to four rows. One that needs help goes last, where it waits above its tube.
+  const read = useMemo(() => {
+    const byId = new Map((report.rows ?? []).map((x) => [x.id, x]));
+    const flagged = new Set((report.rows ?? []).filter((x) => x.issue).map((x) => x.id));
+    const named = rows.filter((r) => r.raw_name && r.raw_value);
+    const help = named.find((r) => r.issue) ?? named.find((r) => flagged.has(r.key));
+    const list = [...named.filter((r) => r !== help).slice(0, help ? 3 : 4), ...(help ? [help] : [])];
+    return list.map((r) => {
+      const x = byId.get(r.key);
+      return scanRow({ name: r.name || r.raw_name, text: `${r.raw_value} ${r.raw_unit}`.trim(), code: r.marker_code, area: x?.area, value: x?.value ?? null, low: x?.ref_low ?? null, high: x?.ref_high ?? null });
+    });
+  }, [rows, report.rows]);
 
   const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const remove = (key: string) => setRows((rs) => rs.filter((r) => r.key !== key));
@@ -117,7 +133,19 @@ function Review({ pid, report, catalog }: { pid: string; report: Report; catalog
 
   return (
     <div className="flex max-w-read flex-col">
-      <PageHeader title="Check your report" back="/upload/" />
+      <PageHeader title={needHelp ? `${plural(needHelp, "result")} ${needHelp === 1 ? "needs" : "need"} your help` : "Check every result, then save"} back="/upload/" />
+      {report.rows?.length && read.length ? (
+        <ScanScene
+          className="mb-6"
+          lab={report.lab_name ?? "Lab report"}
+          line={[person, report.taken_on ? fmtDate(report.taken_on) : null].filter(Boolean).join(", ")}
+          rows={read}
+          play={scanning}
+          fixed={!needHelp}
+          onDone={() => setScanning(false)}
+          text={needHelp ? "The report was read into tubes. One result waits above an empty tube until you fix it." : "The report was read into tubes, one for each result shown."}
+        />
+      ) : null}
 
       <datalist id={listId}>
         {catalog.map((c) => (

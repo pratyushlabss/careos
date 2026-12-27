@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = { title: "Get help now" };
 
@@ -60,6 +61,10 @@ export default function UrgentPage() {
           ))}
         </ul>
       </section>
+
+      <ButtonLink kind="secondary" full href="/emergency-card/" className="mt-6">
+        Show my emergency card
+      </ButtonLink>
 
       <p className="mt-6 text-small text-muted">MyCareOS cannot call for help or tell you whether you are safe to wait. If you are unsure, call.</p>
     </main>

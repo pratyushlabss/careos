@@ -12,10 +12,18 @@ from ..catalog import AREAS, MARKERS
 from ..clock import DEFAULT_TZ, valid_tz
 from ..db import get_db
 from ..ml import trend
-from ..models import Profile, Reminder, Vital, now
+from ..models import Profile, now
 from ..rules import alerts_for
 from ..schemas import ProfileOut
-from ..services import by_marker, confirmed_results, profile_json, reminder_json, vital_json
+from ..services import (
+    by_marker,
+    confirmed_results,
+    latest_vital,
+    profile_json,
+    reminder_json,
+    reminders_of,
+    vital_json,
+)
 
 router = APIRouter(tags=["profiles"])
 
@@ -99,11 +107,9 @@ def dashboard(profile: Profile = Depends(owned_profile), db: Session = Depends(g
                          "report_id": r.report_id} for r in rows],
             "trend": trend([{"date": r.taken_on, "value": r.value} for r in rows], m["min_change"])})
     markers.sort(key=lambda x: (AREAS.index(x["area"]), x["name"]))
-    latest_vital = db.scalar(select(Vital).where(Vital.profile_id == profile.id).order_by(Vital.taken_at.desc())
-                             .limit(1))
-    reminders = db.scalars(select(Reminder).where(Reminder.profile_id == profile.id, Reminder.done_at.is_(None))
-                           .order_by(Reminder.due_on)).all()
+    vital = latest_vital(db, profile.id)
+    reminders = [r for r in reminders_of(db, profile.id) if r.done_at is None]
     return {"profile": profile_json(profile), "alerts": alerts_for(db, profile), "markers": markers,
             "areas": [a for a in AREAS if any(mk["area"] == a for mk in markers)],
-            "latest_vitals": vital_json(latest_vital) if latest_vital else None,
+            "latest_vitals": vital_json(vital) if vital else None,
             "reminders": [reminder_json(r) for r in reminders]}

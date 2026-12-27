@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Notice, PageHeader } from "@/components/ui";
+import { UrgentLink } from "@/components/ui/Panels";
 import { api, errorText } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { useProfile } from "@/lib/profile";
@@ -57,7 +58,7 @@ export default function AskPage() {
   return (
     <div className="grid gap-x-12 wide:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 max-w-read flex-col">
-        <PageHeader title="Ask about your results" />
+        <PageHeader title="Ask about your results" actions={<UrgentLink />} />
 
         {!turns.length ? <p className="pb-6 text-body text-muted">Ask in your own words. Answers use only your confirmed results and link to the reports they come from.</p> : null}
 

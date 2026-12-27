@@ -14,44 +14,22 @@ Every component:
 
 **Never use any of them on Urgent help, Emergency card or Symptoms.**
 
-## `TubeRack3D` — marketing page story, Trends "See in 3D"
+## The MyCareOS v2 scenes
 
-```tsx
-<TubeRack3D
-  tubes={[{ value: 5.5, date: "Dec 2024" }, { value: 5.6, date: "Dec 2025" }, { value: 5.9, date: "Jun 2026" }, { value: 6.2, date: "Dec 2026" }]}
-  limit={5.6} limitLabel="Normal up to 5.6%" unit="%" decimals={1} cap="purple" flag="above"
-  className="h-[70svh]"
-/>
-```
+Ported from the "MyCareOS v2" prototype into `web/lib/three/v2/` (`kit.js` holds the shared materials).
 
-| prop | type | notes |
+| component | used on | what it shows |
 | --- | --- | --- |
-| `tubes` | `{ value: number; date: string }[]` | optional when `marker` + `dates` are given;  oldest first; `date` is "Mon YYYY". The 3D rack (tubes.js) always has 4 tubes, so it is used only with 4 (last 4 taken if more); fewer shows the flat rack. |
-| `marker` | `TubeMarker` | the exact object tubes.js `set()` takes (`{values, show, limit, min, max, cap, limitText, status}`, as in docs/prototype/app.js); overrides limit, limitLabel, min, max, status and tag text |
-| `dates` | `string[4]` | label texts "Mon YYYY", used with `marker` |
-| `min` / `max` | `number` | liquid scale; default worked out from values and limit |
-| `status` | `(v) => 'in' \| 'bo' \| 'out'` | tag colour (plain / amber / red); default: past the limit is out |
-| `limit` | `number` | the real normal limit (green shelf) |
-| `limitLabel` | `string` | text on the shelf tag, e.g. "Normal up to 5.6%" |
-| `unit` | `string` | for the text list; tags show "%" only for percent units |
-| `decimals` | `number` | default 1 |
-| `cap` | `'purple' \| 'gold' \| 'grey'` | default purple |
-| `flag` | `'above' \| 'below'` | which side of the limit is out of range; default above |
-| `background` | `string` | CSS colour; default the `--color-lavender` token |
-| `interactive` | `boolean` | drag and arrow keys to turn; default true |
-| `view` | `number` | camera, continuous 0..2 (0 overview, 1 straight on, 2 turned); drive it from scroll like app.js `onScroll` |
-| `className` | `string` | give it a height (default `min-h-[360px]`) |
+| `HeroTubes` | marketing page | four tubes against the normal limit; tap one to look closer |
+| `BodyScene` | Results, marketing "Try it" | a figure used as a menu for up to four body areas |
+| `LayersScene` | Trends | up to four tests, each measured against its own limit |
+| `RingScene` | Timeline | records on a ring, one card at a time |
+| `ScanScene` | Check your report | the report being read into tubes; the last one waits for a doubtful value |
+| `ShareScene` | Share | the one-page summary, with an on or off seal |
+| `ScoreScene` | Diabetes risk score | the points stacked to 100 in a glass column, with rings at 30 and 60 |
 
-Prototype style (marketing story):
-
-```tsx
-<TubeRack3D marker={{ values, show, limit, min, max, cap, limitText, status }} dates={DATES} flag={low ? "below" : "above"} unit="%" view={p} />
-```
-
-When focused, the left and right arrow keys turn the rack (`turn(±0.3)`); its accessible name lists the values.
-
-Note: tubes.js (unchanged prototype) frames the rack for a full-width stage: wider than 900 px it shifts
-the rack to the right to leave room for text on the left; narrower, it moves it down. Size the box to match.
+All but `HeroTubes` and `ScoreScene` live in `Scenes.tsx`. Each needs a `text` prop: the same facts in words for screen readers.
+If the browser drops the 3D drawing (a lost WebGL context), the flat version comes back.
 
 ## `Dumbbell3D` — Workout
 
@@ -68,25 +46,8 @@ the rack to the right to leave room for text on the left; narrower, it moves it 
 
 Drag (or arrow keys) to turn; it settles back. `DumbbellFlat` is exported for places that never want 3D.
 
-## `DayTubes3D` — desktop Today only
-
-Phones use the flat `DayTubeWeek` from `components/health/DayTube.tsx` (battery). Choose by width in the page,
-e.g. render `DayTubes3D` inside `hidden lg:block` and `DayTubeWeek` inside `lg:hidden`. Note that the hidden
-one still mounts; to avoid loading 3D on phones at all, pick the component with a `matchMedia` check.
-
-```tsx
-<DayTubes3D days={[{ label: "Mon", steps: 4, filled: 4 }, …, { label: "Wed", steps: 3, filled: 2, current: true }, …]} className="h-[150px]" />
-```
-
-| prop | type | notes |
-| --- | --- | --- |
-| `days` | `{ label: string; steps: 3 \| 4; filled: number; current?: boolean }[]` | 7 days; one step per thing logged (check-in, movement, sleep, medicines; 3 steps if no medicine due). Shows logging, not health. |
-| `className` | `string` | default `min-h-[132px]` |
-
 ## Lower level
 
 - `Scene3D.tsx`: `useScene3D(create, { enabled, onTheme, rebuildKey })`, `Scene3DFrame`, `canUse3D()`.
-- `lib/three/tubes.js`: copied unchanged from `docs/prototype/tubes.js`; types in `tubes.d.ts`.
-- `lib/three/shared.ts`: glass, cap, steel, rack, light and environment settings copied from tubes.js.
-- `lib/three/dumbbell.ts`, `lib/three/dayTubes.ts`: the other two scenes.
-- `lib/three/flatTubes.js` + `TubeRack.tsx`: the flat SVG rack (fallback; also used directly by the marketing page).
+- `lib/three/shared.ts`: glass, cap, steel, rack, light and environment settings, used by the dumbbell.
+- `lib/three/dumbbell.ts`, `plates.ts`: the dumbbell and its plate sizes.

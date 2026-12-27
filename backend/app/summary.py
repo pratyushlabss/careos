@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 from datetime import date
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -11,18 +12,31 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .catalog import AREAS, MARKERS
+from .clock import utcnow
 from .guidance import eag, egfr_ckd_epi_2021, non_hdl
 from .ml import trend
-from .models import Medicine, Profile, Vital
+from .models import Medicine, Profile, Visit
 from .rules import alerts_for
-from .services import age_of, by_marker, confirmed_results, medicine_json, vital_json
+from .services import age_of, by_marker, confirmed_results, latest_vital, medicine_json, vital_json
 from .standardise import fmt, range_text
 
 FOOTER = "MyCareOS explains results. It does not diagnose."
 STATUS_WORDS = {"in_range": "In range", "borderline": "Borderline", "out_of_range": "Out of range"}
+MAX_QUESTIONS = 5
+
+
+def visit_questions(db: Session, profile: Profile) -> list[str]:
+    """The questions the person ticked for their next visit, as plain text, and nothing else from the visit.
+    web/features/compare/summary.ts picks the same ones, so Share can show exactly what will be sent."""
+    visit = db.scalar(select(Visit).where(Visit.profile_id == profile.id, Visit.starts_at >= utcnow())
+                      .order_by(Visit.starts_at, Visit.id).limit(1).options(selectinload(Visit.questions)))
+    if visit is None:
+        return []
+    chosen = sorted((q for q in visit.questions if q.chosen), key=lambda q: (q.position, q.id))
+    return [t for t in (" ".join(q.text.split()) for q in chosen) if t][:MAX_QUESTIONS]
 
 
 def build_summary(db: Session, profile: Profile) -> dict:
@@ -40,16 +54,17 @@ def build_summary(db: Session, profile: Profile) -> dict:
             "report_id": last.report_id, "direction": tr["direction"],
             "history": [{"taken_on": r.taken_on.isoformat(), "value": r.value, "status": r.status} for r in rows]})
     markers.sort(key=lambda x: (AREAS.index(x["area"]), x["name"]))
-    meds = db.scalars(select(Medicine).where(Medicine.profile_id == profile.id)).all()
-    vitals = db.scalars(select(Vital).where(Vital.profile_id == profile.id).order_by(Vital.taken_at.desc())
-                        .limit(1)).all()
+    meds = db.scalars(select(Medicine).where(Medicine.profile_id == profile.id)
+                      .options(selectinload(Medicine.doses))).all()
+    vital = latest_vital(db, profile.id)
     return {"profile": {"name": profile.name, "sex": profile.sex, "age": age_of(profile),
                         "is_sample": profile.is_demo},
             "calculated": calculated(series, profile),
             "generated_on": date.today().isoformat(), "markers": markers,
             "alerts": alerts_for(db, profile),
             "medicines": [medicine_json(x) for x in meds if x.stopped_on is None or x.stopped_on >= date.today()],
-            "latest_vitals": vital_json(vitals[0]) if vitals else None, "footer": FOOTER}
+            "latest_vitals": vital_json(vital) if vital else None,
+            "questions": visit_questions(db, profile), "footer": FOOTER}
 
 
 def calculated(series: dict, profile: Profile) -> list[dict]:
@@ -92,8 +107,8 @@ def render_pdf(summary: dict) -> bytes:
     who = ", ".join(x for x in [p["name"], f"{p['age']} years" if p.get("age") else None,
                                 (p.get("sex") or "").capitalize() or None] if x)
     story = [Paragraph("MyCareOS health summary", h),
-             Paragraph(f"{who}. Generated {summary['generated_on']}. Results confirmed by the patient from their "
-                       "lab reports.", sub)]
+             Paragraph(f"{escape(who)}. Generated {summary['generated_on']}. Results confirmed by the patient from "
+                       "their lab reports.", sub)]
     if p.get("is_sample"):
         story.append(Paragraph("Sample data for a made-up person.", sub))
     markers = summary["markers"]
@@ -124,12 +139,11 @@ def render_pdf(summary: dict) -> bytes:
     if summary["alerts"]:
         story.append(Paragraph("Alerts", sec))
         for a in summary["alerts"][:6]:
-            story.append(Paragraph(f"<b>{a['level'].capitalize()}:</b> {a['title']}", small))
+            story.append(Paragraph(f"<b>{a['level'].capitalize()}:</b> {escape(a['title'])}", small))
     if summary["medicines"]:
         story.append(Paragraph("Medicines (as entered by the patient)", sec))
-        story.append(Paragraph("; ".join(f"{m['name']}" + (f", {m['dose']}" if m["dose"] else "")
-                                         + (f", {m['schedule']}" if m["schedule"] else "")
-                                         for m in summary["medicines"]), small))
+        meds = "; ".join(", ".join(x for x in (m["name"], m["dose"], m["schedule"]) if x) for m in summary["medicines"])
+        story.append(Paragraph(escape(meds), small))
     v = summary.get("latest_vitals")
     if v:
         bits = [f"heart rate {v['heart_rate']:g}" if v["heart_rate"] else None,
@@ -138,6 +152,9 @@ def render_pdf(summary: dict) -> bytes:
                 f"weight {v['weight_kg']:g} kg" if v["weight_kg"] else None]
         story.append(Paragraph("Latest home reading", sec))
         story.append(Paragraph(f"{v['taken_at'][:10]}: " + ", ".join(b for b in bits if b), small))
+    if summary.get("questions"):
+        story.append(Paragraph("Questions from the patient", sec))
+        story += [Paragraph(f"{i}. {escape(q)}", small) for i, q in enumerate(summary["questions"], start=1)]
     story += [Spacer(1, 6), Paragraph(FOOTER + " Ranges are general adult reference ranges.", small)]
     doc.build(story)
     return buf.getvalue()

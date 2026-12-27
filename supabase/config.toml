@@ -1,0 +1,5 @@
+project_id = "vzwtkubsrdsyivqtniqq"
+
+[functions.api]
+# The API checks every token itself: it accepts Supabase accounts and the demo, and shared links need no token.
+verify_jwt = false

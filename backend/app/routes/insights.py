@@ -11,15 +11,16 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..auth import User, current_user, owned_profile
 from ..catalog import MARKERS
-from ..clock import utcnow
+from ..clock import local_today, utcnow
 from ..companion import ask, markers_in
 from ..config import get_settings
 from ..db import get_db
 from ..idrs import idrs
-from ..models import Profile, Visit
+from ..models import Profile, Visit, Vital
 from ..rules import alerts_for
 from ..schemas import AskOut
-from ..services import age_of
+from ..scores import pressure_since, recent, scores
+from ..services import age_of, confirmed_results
 from ..summary import build_summary, render_pdf
 
 router = APIRouter(tags=["insights"])
@@ -81,6 +82,16 @@ def risk_idrs(waist_cm: float = Query(ge=40, le=200), activity: Literal["both", 
     if age is None:
         raise HTTPException(422, "Add a birth year to this profile to work out the risk score.")
     return {**idrs(age, profile.sex, waist_cm, activity, parents_with_diabetes), "age": age}
+
+
+@router.get("/profiles/{pid}/risk/scores")
+def risk_scores(profile: Profile = Depends(owned_profile), db: Session = Depends(get_db)) -> dict:
+    """How closely confirmed results match people who have each condition. See app/scores.py."""
+    bp = db.execute(select(Vital.systolic, Vital.diastolic).where(
+        Vital.profile_id == profile.id, Vital.systolic.is_not(None), Vital.diastolic.is_not(None),
+        Vital.taken_at >= pressure_since(utcnow())).order_by(Vital.taken_at.desc()).limit(1)).first()
+    values = recent(confirmed_results(db, profile.id), local_today(profile))
+    return scores(age_of(profile), profile.sex, bool(profile.pregnant), values, tuple(bp) if bp else None)
 
 
 def pdf_response(summary: dict) -> Response:

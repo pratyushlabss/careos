@@ -156,3 +156,23 @@
     font-size: 12px;
   }
 }
+
+/* Name tags inside the v2 3D scenes. The cards in the scenes are white in both themes, so these are too. */
+.mc-lab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.88);
+  color: #1d1530;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mc-lab.on {
+  background: #3a2160;
+  color: #fff;
+}

@@ -1,41 +1,43 @@
-import Link from "next/link";
-import type { Alert } from "@/lib/types";
-import { Icon } from "@/components/ui/Icon";
+import type { ReactNode } from "react";
+import type { Alert, MarkerSummary } from "@/lib/types";
+import { StatusLabel } from "@/components/health/StatusLabel";
+import { ButtonLink } from "@/components/ui/Button";
+import { changeNote, fmtDate } from "@/lib/format";
+import { withUnit } from "@/lib/insight";
 
-const LEVEL_WORDS: Record<Alert["level"], string> = { urgent: "Urgent", attention: "Needs attention", watch: "Watch" };
-const ORDER: Record<Alert["level"], number> = { urgent: 0, attention: 1, watch: 2 };
+/** "11.4 is below the usual range for women (12.0 to 15.5 g/dL)." without the value, which has its own line. */
+const ruleOnly = (rule: string) => rule.replace(/^[\d.,]+ is (\S)/, (_, c: string) => c.toUpperCase()).replace(/\.$/, "");
 
-/** Most serious first, newest first within a level. The API already sorts; this keeps it true for any source. */
-export function sortAlerts(alerts: Alert[]): Alert[] {
-  return [...alerts].sort((a, b) => ORDER[a.level] - ORDER[b.level] || (b.taken_on ?? "").localeCompare(a.taken_on ?? ""));
-}
-
-/** Red for urgent and out-of-range results, amber for overdue reminders and "watch". Always with words and an icon. */
-function tone(a: Alert) {
-  return a.level === "urgent" || a.rule === "out_of_range" || a.rule === "critical_recent" ? "bad" : "warn";
-}
-
-/** Figma alert card (Alerts and medicines 4:401). */
-export function AlertCard({ alert, compact = false }: { alert: Alert; compact?: boolean }) {
-  const t = tone(alert);
-  const href = alert.marker_code ? `/result/?code=${alert.marker_code}` : alert.rule === "reminder_overdue" ? "/alerts/#reminders" : null;
-  const body = (
-    <>
-      <Icon name={alert.level === "urgent" ? "out-of-range" : "alert"} className={t === "bad" ? "text-bad" : "text-warn"} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={`text-nav uppercase tracking-wide ${t === "bad" ? "text-bad" : "text-warn"}`}>{LEVEL_WORDS[alert.level]}</span>
-        <span className="text-body font-semibold">{alert.title}</span>
-        {!compact ? <span className="text-small">{alert.text}</span> : null}
-      </div>
-      {href ? <Icon name="next" size={20} className="self-center text-ink transition-transform group-hover:translate-x-0.5" /> : null}
-    </>
+/** One result outside its written limit (v2 Alerts): what it was, which limit, and which report it came from. */
+export function ResultAlert({ marker, alert, lab }: { marker: MarkerSummary; alert?: Alert; lab?: string | null }) {
+  const { code, name, latest } = marker;
+  const { value, unit, status, ref_low, ref_high } = latest;
+  const word = status === "borderline" ? "borderline" : ref_low !== null && value < ref_low ? "low" : ref_high !== null && value > ref_high ? "high" : "out of range";
+  const urgent = alert?.level === "urgent";
+  const line = (label: string, children: ReactNode) => (
+    <div className="contents">
+      <dt className="text-muted">{label}</dt>
+      <dd className="min-w-0 wrap-anywhere tabular-nums">{children}</dd>
+    </div>
   );
-  const cls = `group flex gap-3 rounded-card p-4 ${t === "bad" ? "bg-bad-tint" : "bg-warn-tint"}`;
-  return href ? (
-    <Link href={href} className={`${cls} transition-shadow duration-150 hover:ring-2 hover:ring-inset active:inset-shadow-pressed ${t === "bad" ? "ring-bad" : "ring-warn"}`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+      <h3 className="text-h2">
+        {name} is {word}
+      </h3>
+      <StatusLabel status={status} label={urgent ? "Urgent" : undefined} className="justify-self-end lg:col-start-1 lg:row-start-2 lg:justify-self-start" />
+      <div className="col-span-2 flex flex-col gap-3 wide:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {urgent ? <p className="rounded-card bg-bad-tint px-4 py-3 text-small">{alert.text}</p> : null}
+      <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-small">
+        {line("Result", <b className="font-semibold">{withUnit(code, value, unit)}</b>)}
+        {line("Rule", ruleOnly(latest.rule))}
+        {alert?.rule === "borderline_worsening" ? line("Change", changeNote(code, marker.history)) : null}
+        {line("Source", [lab, fmtDate(latest.taken_on)].filter(Boolean).join(", "))}
+      </dl>
+      </div>
+      <ButtonLink kind="secondary" href={`/trends/?code=${encodeURIComponent(code)}`} aria-label={`See the trend for ${name}`} className="col-span-2 justify-self-start wide:col-span-1 wide:self-end wide:justify-self-end lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-center">
+        See the trend
+      </ButtonLink>
+    </li>
   );
 }

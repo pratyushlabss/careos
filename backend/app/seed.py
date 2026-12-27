@@ -40,10 +40,11 @@ from .models import (
     Vital,
     Workout,
     WorkoutSet,
+    new_id,
     now,
 )
+from .services import delete_profiles
 from .standardise import standardise
-from .storage import get_storage
 
 LAB_A = "City Lab"
 LAB_B = "Example Pathology Centre (fictional)"
@@ -90,13 +91,12 @@ def _raw(v: float) -> str:
 def add_confirmed_report(db: Session, profile: Profile, taken_on: date, lab: str, rows: list[dict],
                          reader: str = "seed", filename: str = "sample-report.pdf") -> Report:
     digest = hashlib.sha256(f"{profile.id}:{taken_on}:{lab}:{rows}".encode()).hexdigest()
-    report = Report(profile_id=profile.id, filename=filename, mime="application/pdf", sha256=digest,
+    report = Report(id=new_id(), profile_id=profile.id, filename=filename, mime="application/pdf", sha256=digest,
                     lab_name=lab, taken_on=taken_on, status="confirmed", reader=reader,
                     raw_json={"lab_name": lab, "taken_on": taken_on.isoformat(), "rows": rows},
                     message="Sample data, not a real report.",
                     confirmed_at=min(now(), datetime.combine(taken_on + timedelta(days=1), time(9), UTC)))
     db.add(report)
-    db.flush()
     for row in rows:
         std = standardise(row, profile.sex, normalise)
         if std["issue"]:
@@ -325,12 +325,7 @@ def seed_demo_user(db: Session, user_id: str) -> list[Profile]:
 
 def purge_old_demos(db: Session, older_than: timedelta = timedelta(days=2)) -> int:
     """Demo tokens last 24 h; remove demo profiles (and their files) after two days."""
-    old = db.scalars(select(Profile).where(Profile.is_demo.is_(True), Profile.created_at < now() - older_than)).all()
-    storage = get_storage()
-    for p in old:
-        for r in p.reports:
-            if r.storage_path:
-                storage.delete(r.storage_path)
-        db.delete(p)
+    old = db.scalars(select(Profile.id).where(Profile.is_demo.is_(True), Profile.created_at < now() - older_than)).all()
+    delete_profiles(db, list(old))
     db.commit()
     return len(old)

@@ -45,6 +45,10 @@ export function removeQueued(clientId: string) {
   write(read().filter((q) => q.client_id !== clientId));
 }
 
+export function outboxSize(): number {
+  return read().length;
+}
+
 export function useOutbox(): QueuedLog[] {
   return useSyncExternalStore(
     (l) => {
@@ -60,14 +64,27 @@ export function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
-/** True when a failed request should be queued instead of shown as an error. */
+const statusOf = (e: unknown) => (e as { status?: unknown } | null)?.status;
+
+/** True when a failed request should be queued instead of shown as an error (lib/api.ts uses status 0 for "no reply"). */
 export function isNetworkError(e: unknown): boolean {
-  return isOffline() || (e instanceof TypeError && /fetch|network|load failed/i.test(e.message));
+  return isOffline() || statusOf(e) === 0 || (e instanceof TypeError && /fetch|network|load failed/i.test(e.message));
+}
+
+/** The server looked at the log and said no, so sending it again cannot help. A sign-in, busy or server error can pass. */
+function isRefused(e: unknown): boolean {
+  const s = statusOf(e);
+  return typeof s === "number" && s >= 400 && s < 500 && s !== 401 && s !== 408 && s !== 429;
+}
+
+/** Drops every waiting log on this device (used when signing out). */
+export function clearOutbox() {
+  write([]);
 }
 
 let flushing = false;
 
-/** Sends every queued log in order. Stops at the first network failure and keeps the rest. */
+/** Sends every queued log in order. Stops at the first failure that may pass later and keeps the rest. */
 export async function flushOutbox(send: (item: QueuedLog) => Promise<unknown>): Promise<number> {
   if (flushing || isOffline()) return 0;
   flushing = true;
@@ -79,7 +96,7 @@ export async function flushOutbox(send: (item: QueuedLog) => Promise<unknown>): 
         removeQueued(item.client_id);
         sent++;
       } catch (e) {
-        if (isNetworkError(e)) break;
+        if (!isRefused(e)) break;
         // The server refused it (for example a validation error): drop it so it cannot block the rest.
         removeQueued(item.client_id);
       }

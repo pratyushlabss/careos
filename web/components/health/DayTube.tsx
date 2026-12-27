@@ -33,6 +33,7 @@ export function DayTube({
   current = false,
   showDay = true,
   width = 32,
+  label: customLabel,
   className = "",
 }: {
   /** Short day name shown under the tube: Mon, Tue ... */
@@ -43,6 +44,8 @@ export function DayTube({
   showDay?: boolean;
   /** Tube width in px; height keeps the Figma 32 x 84 shape. */
   width?: number;
+  /** Replaces "x of 4 logged" for screen readers, for example on Goals. */
+  label?: string;
   className?: string;
 }) {
   const n = Math.max(0, Math.min(steps, Math.round(filled)));
@@ -50,12 +53,12 @@ export function DayTube({
   const top = 18;
   const bottom = 79;
   const level = ((bottom - top) * n) / steps;
-  const label = dayTubeLabel(day, n, steps);
+  const label = customLabel ?? dayTubeLabel(day, n, steps);
   const height = (width * 84) / 32;
 
   return (
     <figure
-      className={`m-0 flex flex-col items-center gap-2 rounded-card px-2 pb-2 pt-2 ${current ? "bg-ground" : ""} ${className}`}
+      className={`m-0 flex flex-col items-center gap-2 rounded-card pb-2 pt-2 min-[360px]:px-1 wide:px-2 ${current ? "bg-ground" : ""} ${className}`}
       role="img"
       aria-label={current ? `${label}, today` : label}
     >
@@ -92,15 +95,15 @@ export function DayTubeWeek({
   width = 32,
   className = "",
 }: {
-  days: { day: string; filled: number; steps?: 3 | 4; current?: boolean }[];
+  days: { day: string; filled: number; steps?: 3 | 4; current?: boolean; label?: string }[];
   width?: number;
   className?: string;
 }) {
   return (
-    <ul className={`flex items-end justify-between gap-1 ${className}`}>
+    <ul className={`flex items-end justify-between ${className}`}>
       {days.map((d) => (
         <li key={d.day}>
-          <DayTube day={d.day} filled={d.filled} steps={d.steps ?? 4} current={d.current} width={width} />
+          <DayTube day={d.day} filled={d.filled} steps={d.steps ?? 4} current={d.current} label={d.label} width={width} />
         </li>
       ))}
     </ul>

@@ -178,6 +178,8 @@ export interface Summary {
   alerts: Alert[];
   medicines: Medicine[];
   latest_vitals: Vital | null;
+  /** Ticked questions from the next visit, at most five. An older server does not send them. */
+  questions?: string[];
   footer: string;
   expires_at?: string;
 }
@@ -210,6 +212,28 @@ export interface Idrs {
   band: "low" | "moderate" | "high";
   points: Record<string, number>;
   age: number;
+}
+
+/** How closely confirmed results match people who have a condition (backend/app/scores.py). */
+export interface ResultScore {
+  code: string;
+  title: string;
+  said: string;
+  score: number;
+  typical: number;
+  ask_doctor: boolean;
+  why: { code: string; name: string; raises: boolean }[];
+  mostly_age_sex: boolean;
+  finds: number;
+  clears: number;
+}
+export interface ResultScores {
+  scores: ResultScore[];
+  reason: { code: "age" | "young" | "pregnant" | "sex" | "few"; text: string } | null;
+  used: number;
+  pressure_used: boolean;
+  note: string;
+  made_on: string;
 }
 
 export interface NewProfile {

@@ -3,7 +3,7 @@
  * files they need) so they open without a connection. It never stores API responses or health data:
  * the emergency card's details stay in the page's own local storage, typed by the user.
  */
-const CACHE = "mycareos-offline-v1";
+const CACHE = "mycareos-offline-v2";
 const PAGES = ["/urgent/", "/emergency-card/"];
 
 async function precache() {
@@ -14,7 +14,7 @@ async function precache() {
       if (!res.ok) continue;
       await cache.put(page, res.clone());
       const html = await res.text();
-      const assets = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]);
+      const assets = [...html.matchAll(/(?:src|href)="(\/(?:_next\/static|fonts)\/[^"]+)"/g)].map((m) => m[1]);
       await Promise.all([...new Set(assets)].map((a) => cache.add(a).catch(() => {})));
     } catch {
       /* offline during install: try again next time */
@@ -51,7 +51,7 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (url.pathname.startsWith("/_next/static/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/")) {
     // Build files are immutable and hold no personal data.
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
   }

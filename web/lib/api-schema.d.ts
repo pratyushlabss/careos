@@ -342,6 +342,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{pid}/risk/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Risk Scores
+         * @description How closely confirmed results match people who have each condition. See app/scores.py.
+         */
+        get: operations["risk_scores_profiles__pid__risk_scores_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{pid}/summary.pdf": {
         parameters: {
             query?: never;
@@ -3761,6 +3781,39 @@ export interface operations {
                 activity: "both" | "either" | "neither";
                 parents_with_diabetes: number;
             };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    risk_scores_profiles__pid__risk_scores_get: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 pid: string;

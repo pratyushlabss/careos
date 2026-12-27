@@ -1,10 +1,19 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, errorText, hasSession, USE_SAMPLE } from "./api";
+import { api, errorText, hasSession, PROFILES_KEY, USE_SAMPLE } from "./api";
 import type { Profile } from "./types";
 
 const KEY = "mycareos.profile";
+
+/** The people from the last load in this tab. */
+function kept(): Profile[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(PROFILES_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
 
 interface Ctx {
   profiles: Profile[];
@@ -32,13 +41,21 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       const ok = await hasSession();
       setSignedIn(ok);
       if (!ok) {
+        sessionStorage.removeItem(PROFILES_KEY);
         setProfiles([]);
         return;
       }
+      const show = (list: Profile[]) => {
+        setProfiles(list);
+        const saved = localStorage.getItem(KEY);
+        setCurrent(list.some((p) => p.id === saved) ? saved : (list[0]?.id ?? null));
+      };
+      // Show the last list at once so the page starts loading its own data, then check it.
+      const last = kept();
+      if (last.length) show(last);
       const list = await api.listProfiles();
-      setProfiles(list);
-      const saved = localStorage.getItem(KEY);
-      setCurrent(list.some((p) => p.id === saved) ? saved : (list[0]?.id ?? null));
+      sessionStorage.setItem(PROFILES_KEY, JSON.stringify(list));
+      show(list);
     } catch (e) {
       setError(errorText(e));
     } finally {

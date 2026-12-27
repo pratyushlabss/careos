@@ -4,6 +4,24 @@ The brief is in `docs/claude/START-PROMPT.md` and `docs/claude/MASTER-PROMPT.md`
 Branch: `mycareos-upgrade`. `web/.git` was renamed to `web/.git-old` (starter commit only, no remote) and is ignored.
 The mycareos agents in `.claude/agents/` were created mid-session, so they don't load as agent types yet. Their work runs as general-purpose agents that follow each role file.
 
+
+## 27 December 2026: live, with the trained model
+
+- **Live:** https://mycareos.pages.dev uses the real API, the Supabase Edge Function `api` (project `vzwtkubsrdsyivqtniqq`, Ireland). Publish the API with `scripts/deploy_api.sh` and the website with `npm run deploy` in `web/`. Accounts and the demo both work.
+- **Model:** `ml/mycareos_ml.ipynb` trains on Kaggle data, reads reports and prescriptions, and answers questions from sources. `.github/workflows/ml.yml` runs it on GitHub. To use a new model in the app: `scripts/use_health_model.py`, then `scripts/export_edge_data.py`, then publish the API.
+- **Scores in the app:** `GET /profiles/{pid}/risk/scores` (`backend/app/scores.py` and `supabase/functions/api/scores.ts`), shown on `/risk/`. Liver was too weak to use.
+- **Not in the app yet:** the prescription reader and the source search (RAG). Report photos need a free Groq key.
+- **Before real patients:** a clinician's review of the rules and scores, a test on Indian data, and an SMTP provider for sign-in emails.
+
+## 26 December 2026: MyCareOS v2 update, speed and first deployment
+
+- **Live website:** https://mycareos.pages.dev (Cloudflare Pages project `mycareos`, direct upload, production branch `main`). It was first published as a sample-data build (see 27 December above). It is published against the real API with `NEXT_PUBLIC_API_URL=https://vzwtkubsrdsyivqtniqq.supabase.co/functions/v1/api npm run deploy` from `web/`.
+- **API: Supabase Edge Function** in `supabase/functions/api` (TypeScript port of `backend/app`, all 84 routes). Published on 27 December with `scripts/deploy_api.sh` (needs `npx supabase login`). Rules and texts are generated from Python (`scripts/export_edge_data.py`); `scripts/test_edge.sh` runs the Python HTTP tests against it. Migration 004 is applied to the live project. Render is now optional.
+- **New from MyCareOS v2:** Today tiles, search, grouped navigation, diabetes risk score, heart rate and oxygen readings with "usual for you", compare two reports, chosen questions on the shared page.
+- **One home per feature:** Today = tasks and tiles; Results = every result; Trends = chart, layers, compare; Track = logging; Alerts = results, medicines, vitals; Check-ups = all reminders; Privacy = export and delete; Share = link, PDF, copied text.
+- **Speed** (production build, 4x slower CPU, 4G): first paint about 0.4 s, data at 1.1 to 1.8 s (Trends, with its compare section, 2.0 s), layout shift 0 (was 0.10 to 0.16).
+- **Known gaps:** medicines cannot be stopped (no API route); the PDF font has no Hindi; health rules are not reviewed by a clinician.
+
 ## Stages
 
 | Stage | State | Notes |
@@ -11,17 +29,24 @@ The mycareos agents in `.claude/agents/` were created mid-session, so they don't
 | 1 Foundation | **Done** (commit "Stage 1") | git, tokens + dark mode (Light / Dark / Match my phone), Figma Button states, tabular numbers, shadows and blur removed, new tabs (Today, Results, Track, Ask, More), side nav, transitions (tabs dissolve 150 ms, push 250 ms), component folders `components/{ui,health,layout,three}`, `features/`, `lib/three/`, Settings page (theme, 3D switch, reduce motion), offline outbox (`lib/offline.ts`), Urgent help page outside the sign-in shell plus a service worker that keeps only `/urgent/` and `/emergency-card/` offline |
 | 2 Data | **Done** (commit "Stage 2") | `002_health_system.sql` adds 12 tables with RLS and extends profiles, vitals, medicines, reminders and events. `guidance.py` holds 29 rules (id, reason, source, review date, `clinician_reviewed: False`). About 40 new routes are listed in `docs/claude/API-V3.md`. Seed matches Figma. Types generated into `web/lib/api-schema.d.ts` |
 | 3 3D | **Done** (commit "Stage 3 (part)") | `web/lib/three/tubes.js` is byte-identical to the prototype. Dumbbell and day tubes share its materials. React wrappers (`TubeRack3D`, `Dumbbell3D`, `DayTubes3D`) show the flat version when 3D is off, WebGL is missing or the device is slow. Lazy 3D chunks total 151,969 B gzip. Marketing page: 3D scroll story, then How it works, Safety, For doctors, Closing, Footer (5:166). Still to wire: Trends "See in 3D", Workout dumbbell, desktop Today day tubes (stages 4–5) |
-| 4 Core screens | **Partly done** | Done: Urgent help (static, offline), marketing page, `/results` (shows the existing results screen), `/track` (links to the existing trackers), Settings. Not built: Today redesign, Report explained, check-in, blood pressure week, symptoms, Emergency card, and the web data layer for the v3 routes (the backend routes exist and are tested). Work stopped early at the user's request ("finish fast") |
-| 5 Help | not started (stopped early at the user's request) | |
-| 6 Connect | not started (stopped early at the user's request) | |
-| 7 Finish | not started (stopped early at the user's request) | |
+| 4 Core screens | **Done** 2026-12-26, see "Version 3 screens and the v2 design" below | Earlier notes:  Done: Urgent help (static, offline), marketing page, `/results` (shows the existing results screen), `/track` (links to the existing trackers), Settings. Not built: Today redesign, Report explained, check-in, blood pressure week, symptoms, Emergency card, and the web data layer for the v3 routes (the backend routes exist and are tested). Work stopped early at the user's request ("finish fast") |
+| 5 Help | **Done** 2026-12-26, except search and the Sunday review screen (its route exists; neither is in Figma) | Workout, goals, recovery, visit prep, check-ups, patterns, Ask |
+| 6 Connect | **Done** 2026-12-26 | CSV import of daily totals, offline logging, family switch |
+| 7 Finish | Partly done | Browser checks below. No Playwright tests in the repo yet |
+
+### Version 3 screens and the v2 design (2026-12-26)
+- **Figma page 15:99:** every screen is built and compared with its frame.
+- **"MyCareOS v2" (the user's own claude.ai artifact):** its 3D scenes and layouts are on the marketing page, Results, Trends, Timeline, Check your report and Share. Its embedded demo became the "Try it" section plus the real demo.
+- **Checked in Chrome, on production builds with a throwaway backend:** taps and saves on every new screen, report upload, share link on and off, offline logging, the emergency card with no network, sample mode, dark mode, 3D off, reduced motion, and widths 320 to 1440.
+- **Known wording quirks from the backend:** "What is making my vitamin d low?" and "Triglycerides is better".
+- **Next:** Playwright tests in the repo, search, the Sunday review screen, a clinician's review of the rules.
 
 ### Stage 1 checks (real results)
 - `tsc --noEmit`: pass. `eslint .`: pass. `npm run build` (sample data on): pass, 18 static routes.
 - The designer agent computed the contrast of every text and focus token pair in light and dark (table in `docs/design/figma-notes.md`).
 - Not yet seen in a browser: dark mode. That check is part of the Stage 7 screen review.
 
-### Final state (session stopped early)
+### State on 2026-12-23 (session stopped early; superseded)
 - `tsc`, `eslint` and `npm run build` (sample on): pass, 20 static routes.
 - Chrome smoke test at 360 and 1440 px, light and dark, on 10 pages: no sideways scroll and no console errors.
 - The side nav was cut back to screens that exist. Links to unbuilt screens were removed so nothing 404s.

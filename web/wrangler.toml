@@ -1,0 +1,5 @@
+# Cloudflare Pages: `npm run deploy` uploads the built site in out/.
+# Public settings (NEXT_PUBLIC_...) are read when the site is built, not here. Never put secrets in this file.
+name = "mycareos"
+pages_build_output_dir = "./out"
+compatibility_date = "2026-12-01"

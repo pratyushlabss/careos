@@ -4,27 +4,31 @@ AUTH_MODE=demo:     POST /auth/demo makes a new random user with seeded sample d
                     returns a 24 h HS256 token signed with JWT_SECRET.
 AUTH_MODE=supabase: bearer tokens are Supabase access tokens, checked against the project's
                     JWKS (ES256/RS256 only, audience "authenticated"). /auth/demo returns 404.
+AUTH_MODE=both:     either kind of token. Each is checked only against its own key, algorithm and audience,
+                    so neither can pass as the other. Needs a private JWT_SECRET.
 
 owned_profile() guards every /profiles/{pid} route: 404 unless the profile is the user's.
 """
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .db import get_db
+from .db import SessionLocal, get_db
 from .models import Profile, now
 
 router = APIRouter()
+log = logging.getLogger("mycareos")
 
 DEMO_AUDIENCE = "mycareos-demo"
 NOT_SIGNED_IN = "You are not signed in. Open the demo or sign in, then try again."
@@ -52,7 +56,8 @@ def _jwks_client(url: str) -> jwt.PyJWKClient:
 
 def _decode(token: str) -> dict:
     s = get_settings()
-    if s.auth_mode == "supabase":
+    # The algorithm only picks which check to run; that check then accepts no other algorithm.
+    if s.auth_mode == "supabase" or (s.auth_mode == "both" and jwt.get_unverified_header(token)["alg"] != "HS256"):
         base = s.supabase_url.rstrip("/")
         key = _jwks_client(f"{base}/auth/v1/.well-known/jwks.json").get_signing_key_from_jwt(token)
         return jwt.decode(token, key.key, algorithms=["ES256", "RS256"], audience="authenticated",
@@ -91,13 +96,23 @@ def owned_profile(pid: str, user: User = Depends(current_user), db: Session = De
     return get_owned_profile(db, pid, user)
 
 
-@router.post("/auth/demo", tags=["auth"])
-def demo_sign_in(db: Session = Depends(get_db)) -> dict:
-    if get_settings().auth_mode != "demo":
-        raise HTTPException(404, "Demo sign-in is turned off here. Sign in with your account instead.")
-    from .seed import purge_old_demos, seed_demo_user
+def _purge_old_demos() -> None:
+    from .seed import purge_old_demos
 
-    purge_old_demos(db)
+    try:
+        with SessionLocal() as db:
+            purge_old_demos(db)
+    except Exception:  # the next sign-in tries again
+        log.exception("could not remove old demo profiles")
+
+
+@router.post("/auth/demo", tags=["auth"])
+def demo_sign_in(background: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
+    if get_settings().auth_mode == "supabase":
+        raise HTTPException(404, "Demo sign-in is turned off here. Sign in with your account instead.")
+    from .seed import seed_demo_user
+
     user_id = str(uuid.uuid4())
     seed_demo_user(db, user_id)
+    background.add_task(_purge_old_demos)  # after the reply, so nobody waits for it
     return {"token": issue_demo_token(user_id), "user_id": user_id}

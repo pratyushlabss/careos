@@ -1,16 +1,22 @@
 """Database engine and session. SQLite locally (tables created at start-up), PostgreSQL in production
-(tables come from supabase/migrations/001_init.sql and 002_health_system.sql)."""
+(tables come from supabase/migrations)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from functools import lru_cache
+from typing import Any
 
+from fastapi import Request
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import DisconnectionError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings
+
+PING_AFTER_IDLE_SECONDS = 30
 
 
 class Base(DeclarativeBase):
@@ -32,8 +38,31 @@ def _make_engine(url: str) -> Engine:
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
-    # Small pool: one Render worker, Supabase session pooler.
-    return create_engine(url, pool_size=3, max_overflow=2, pool_pre_ping=True, pool_recycle=300)
+    # One Render worker on the Supabase session pooler, which allows 15 connections on the free plan.
+    engine = create_engine(url, pool_size=5, max_overflow=5, pool_recycle=300, pool_use_lifo=True)
+    _ping_only_when_idle(engine)
+    return engine
+
+
+def _ping_only_when_idle(engine: Engine) -> None:
+    """pool_pre_ping costs a round trip on every request. A connection used seconds ago is almost
+    certainly alive, so only one that has been idle for a while is checked."""
+
+    @event.listens_for(engine, "checkin")
+    def _used(dbapi_conn, record):
+        record.info["last_used"] = time.monotonic()
+
+    @event.listens_for(engine, "checkout")
+    def _check(dbapi_conn, record, proxy):
+        last = record.info.get("last_used")
+        if last is None or time.monotonic() - last < PING_AFTER_IDLE_SECONDS:
+            return
+        try:
+            alive = engine.dialect.do_ping(dbapi_conn)
+        except engine.dialect.dbapi.Error:
+            alive = False
+        if not alive:
+            raise DisconnectionError  # the pool replaces the connection and tries again
 
 
 @lru_cache
@@ -50,12 +79,34 @@ def SessionLocal() -> Session:  # noqa: N802
     return _sessionmaker()()
 
 
-def get_db() -> Iterator[Session]:
-    db = SessionLocal()
+@lru_cache
+def _read_engine() -> Engine:
+    """The same pool without BEGIN and ROLLBACK, which cost two round trips around every read."""
+    return get_engine().execution_options(isolation_level="AUTOCOMMIT")
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    """GET requests read without a transaction and remember what they loaded (see once)."""
+    if request.method == "GET" and not get_settings().is_sqlite:
+        db = _sessionmaker()(bind=_read_engine(), info={"loaded": {}})
+    elif request.method == "GET":
+        db = _sessionmaker()(info={"loaded": {}})
+    else:
+        db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+
+def once(db: Session, key: tuple, load: Callable[[], Any]) -> Any:
+    """Run a query once per GET request, however many helpers need it. Requests that write always query."""
+    loaded = db.info.get("loaded")
+    if loaded is None:
+        return load()
+    if key not in loaded:
+        loaded[key] = load()
+    return loaded[key]
 
 
 def init_db() -> None:
@@ -91,4 +142,5 @@ def _add_missing_sqlite_columns() -> None:
 
 def reset_caches() -> None:
     get_engine.cache_clear()
+    _read_engine.cache_clear()
     _sessionmaker.cache_clear()

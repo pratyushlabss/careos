@@ -7,12 +7,13 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import guidance as g
 from .clock import local_date, local_now, local_today, week_start
+from .db import once
 from .models import (
     CheckUp,
     DailyLog,
@@ -23,7 +24,6 @@ from .models import (
     PainLog,
     Profile,
     RecoveryPlan,
-    Reminder,
     Symptom,
     Visit,
     VisitQuestion,
@@ -33,7 +33,7 @@ from .models import (
     aware,
 )
 from .rules import vital_alerts
-from .services import age_of, confirmed_results, vital_json
+from .services import age_of, confirmed_results, reminders_of, vital_json
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -169,8 +169,9 @@ def _out_word(r) -> str | bool:
 
 
 def bp_alert_open(db: Session, profile: Profile) -> bool:
-    latest = db.scalar(select(Vital).where(Vital.profile_id == profile.id, Vital.systolic.is_not(None))
-                       .order_by(Vital.taken_at.desc()).limit(1))
+    latest = once(db, ("latest_bp", profile.id), lambda: db.scalar(
+        select(Vital).where(Vital.profile_id == profile.id, Vital.systolic.is_not(None))
+        .order_by(Vital.taken_at.desc()).limit(1)))
     return any(a["rule"] == "bp_very_high" for a in vital_alerts(latest))
 
 
@@ -203,25 +204,48 @@ def medicine_due(m: Medicine, day: date) -> bool:
     return True
 
 
+def _days(db: Session, key: tuple, start: date, end: date, day_of, load) -> list:
+    """Rows from start to end. In a GET request, reuses a range already loaded if it covers these days."""
+    loaded = db.info.get("loaded")
+    if loaded is None:
+        return list(load())
+    for (first, last), rows in loaded.setdefault(("days", *key), {}).items():
+        if first <= start and end <= last:
+            return [r for r in rows if start <= day_of(r) <= end]
+    rows = loaded[("days", *key)][(start, end)] = list(load())
+    return rows
+
+
 def logs_between(db: Session, profile: Profile, start: date, end: date) -> dict[date, DailyLog]:
-    rows = db.scalars(select(DailyLog).where(DailyLog.profile_id == profile.id, DailyLog.log_date >= start,
-                                             DailyLog.log_date <= end))
+    rows = _days(db, ("daily_logs", profile.id), start, end, lambda r: r.log_date, lambda: db.scalars(
+        select(DailyLog).where(DailyLog.profile_id == profile.id, DailyLog.log_date >= start,
+                               DailyLog.log_date <= end)))
     return {r.log_date: r for r in rows}
 
 
 def workouts_between(db: Session, profile: Profile, start: date, end: date) -> list[Workout]:
-    return list(db.scalars(select(Workout).where(Workout.profile_id == profile.id, Workout.done_on >= start,
-                                                 Workout.done_on <= end).order_by(Workout.done_on)))
+    return _days(db, ("workouts", profile.id), start, end, lambda w: w.done_on, lambda: db.scalars(
+        select(Workout).where(Workout.profile_id == profile.id, Workout.done_on >= start,
+                              Workout.done_on <= end).order_by(Workout.done_on)))
+
+
+def dose_rows_between(db: Session, meds: list[Medicine], start: date, end: date) -> list[DoseLog]:
+    ids = [m.id for m in meds]
+    if not ids:
+        return []
+    return list(db.scalars(select(DoseLog).where(DoseLog.medicine_id.in_(ids), DoseLog.taken_on >= start,
+                                                 DoseLog.taken_on <= end)))
+
+
+def doses_by_medicine(meds: list[Medicine], rows: list[DoseLog]) -> dict[str, set[date]]:
+    out: dict[str, set[date]] = {m.id: set() for m in meds}
+    for d in rows:
+        out[d.medicine_id].add(d.taken_on)
+    return out
 
 
 def doses_between(db: Session, meds: list[Medicine], start: date, end: date) -> dict[str, set[date]]:
-    ids = [m.id for m in meds]
-    out: dict[str, set[date]] = {i: set() for i in ids}
-    if ids:
-        for d in db.scalars(select(DoseLog).where(DoseLog.medicine_id.in_(ids), DoseLog.taken_on >= start,
-                                                  DoseLog.taken_on <= end)):
-            out[d.medicine_id].add(d.taken_on)
-    return out
+    return doses_by_medicine(meds, dose_rows_between(db, meds, start, end))
 
 
 def day_steps(day: date, log: DailyLog | None, workouts: list[Workout], meds: list[Medicine],
@@ -243,8 +267,8 @@ def day_steps(day: date, log: DailyLog | None, workouts: list[Workout], meds: li
 
 
 def activity_target(db: Session, profile: Profile) -> float | None:
-    goal = db.scalar(select(Goal).where(Goal.profile_id == profile.id, Goal.active.is_(True),
-                                        Goal.kind == "activity_minutes"))
+    goal = once(db, ("activity_goal", profile.id), lambda: db.scalar(
+        select(Goal).where(Goal.profile_id == profile.id, Goal.active.is_(True), Goal.kind == "activity_minutes")))
     return goal.target if goal and goal.target else None
 
 
@@ -257,13 +281,10 @@ def activity_week(db: Session, profile: Profile, any_day: date) -> dict:
 
 
 def bp_week(db: Session, profile: Profile, today: date) -> dict:
-    start = db.scalar(select(Vital.bp_week_start).where(Vital.profile_id == profile.id,
-                                                        Vital.bp_week_start.is_not(None))
-                      .order_by(Vital.bp_week_start.desc()).limit(1))
-    rows = []
-    if start is not None:
-        rows = list(db.scalars(select(Vital).where(Vital.profile_id == profile.id, Vital.bp_week_start == start)
-                               .order_by(Vital.taken_at)))
+    newest = select(func.max(Vital.bp_week_start)).where(Vital.profile_id == profile.id).scalar_subquery()
+    rows = list(db.scalars(select(Vital).where(Vital.profile_id == profile.id, Vital.bp_week_start == newest)
+                           .order_by(Vital.taken_at)))
+    start = rows[0].bp_week_start if rows else None
     readings = [{"date": local_date(aware(v.taken_at), profile), "session": v.bp_session, "systolic": v.systolic,
                  "diastolic": v.diastolic} for v in rows if v.systolic is not None and v.diastolic is not None]
     t = g.RULES["bp_week_average"].texts
@@ -331,9 +352,8 @@ def coming_up(db: Session, profile: Profile, today: date, now_utc: datetime, day
         if (d - today).days <= days:
             out.append({"kind": "visit", "id": v.id, "title": v.title, "subtitle": local_text(v.starts_at, profile),
                         "date": d.isoformat()})
-    for r in db.scalars(select(Reminder).where(Reminder.profile_id == profile.id, Reminder.done_at.is_(None),
-                                               Reminder.due_on >= today)):
-        if (r.due_on - today).days <= days:
+    for r in reminders_of(db, profile.id):
+        if r.done_at is None and 0 <= (r.due_on - today).days <= days:
             when = f"{r.due_on:%A} {r.due_on.day} {r.due_on:%B}" if (r.due_on - today).days <= 60 \
                 else f"{r.due_on:%B %Y}"
             out.append({"kind": "reminder", "id": r.id, "title": r.title,

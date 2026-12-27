@@ -2,9 +2,12 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEV_SECRET = "dev-only-change-me-dev-only-change-me"
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -14,9 +17,9 @@ class Settings(BaseSettings):
     # Database: SQLite locally, Supabase PostgreSQL (session pooler) in production.
     database_url: str = f"sqlite:///{BACKEND_DIR / 'mycareos.db'}"
 
-    # Sign-in: "demo" (local, no accounts) or "supabase".
-    auth_mode: str = "demo"
-    jwt_secret: str = "dev-only-change-me-dev-only-change-me"
+    # Sign-in: "demo" (no accounts), "supabase" (real accounts) or "both".
+    auth_mode: Literal["demo", "supabase", "both"] = "demo"
+    jwt_secret: str = DEV_SECRET
     demo_token_hours: int = 24
     supabase_url: str = ""
     supabase_service_key: str = ""  # server only: used for Storage
@@ -45,6 +48,13 @@ class Settings(BaseSettings):
 
     # Models trained by backend/ml/train.py
     models_dir: str = str(BACKEND_DIR / "models")
+
+    @model_validator(mode="after")
+    def _private_secret(self):
+        # Anyone who knows the secret can sign a demo token for any user, including a real account.
+        if self.auth_mode == "both" and (self.jwt_secret == DEV_SECRET or len(self.jwt_secret) < 32):
+            raise ValueError("AUTH_MODE=both needs JWT_SECRET set to a random string of 32 characters or more")
+        return self
 
     @property
     def is_sqlite(self) -> bool:

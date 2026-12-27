@@ -5,7 +5,7 @@ A personal healthcare app that explains lab results in plain language. Upload a 
 MyCareOS explains results. It does not diagnose.
 
 ```
-Next.js static site (Cloudflare Pages) → FastAPI (Render) → PostgreSQL, Auth, Storage (Supabase)
+Next.js static site (Cloudflare Pages) → API (Supabase Edge Function; FastAPI locally) → PostgreSQL, Auth, Storage (Supabase)
                                             ↕ Groq first, NVIDIA as backup (photos and chat)
 GitHub Actions runs dbt nightly (bronze → silver → gold) → Streamlit reads the gold tables
 Locally: SQLite and a local file folder, no accounts.
@@ -46,6 +46,7 @@ Nothing else is needed: the API uses SQLite (`backend/mycareos.db`) and stores f
 | `web/` | the website (Next.js App Router, static export) |
 | `supabase/migrations/001_init.sql` | PostgreSQL schema with row-level security |
 | `supabase/migrations/002_health_system.sql` | Version 3 tables (daily logs, workouts, recovery, symptoms, goals, check-ups, visits, emergency card), all with row-level security |
+| `supabase/migrations/003_speed_and_cleanup.sql` | Indexes, no table access without sign-in, nightly removal of old demo data |
 | `pipeline/` | dbt: bronze, silver, gold and data tests |
 | `dashboard/app.py` | Streamlit dashboard of the gold tables |
 | `docs/DEPLOY.md` | click-by-click free deployment |
@@ -64,13 +65,13 @@ Model metrics (synthetic data, from `backend/models/metrics.json`): test-name cl
 
 ## Deploy for free
 
-Website on Cloudflare Pages, API on Render (Singapore, free, one worker), database and sign-in on Supabase (Singapore, session pooler), nightly dbt on GitHub Actions. Follow **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short:
+Website on Cloudflare Pages, API, database, files and sign-in on Supabase, nightly dbt on GitHub Actions. Follow **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short:
 
 1. Push to GitHub.
-2. Supabase: new project in Singapore, run `001_init.sql` and then `002_health_system.sql` in the SQL Editor, create a private `reports` bucket.
-3. Render: **New → Blueprint** using `render.yaml`; fill in the database URL, Supabase keys, Groq and NVIDIA keys.
-4. Cloudflare Pages: root `web`, build `npm run build`, output `out`, `NEXT_PUBLIC_API_URL` = the Render address.
-5. Set `CORS_ORIGINS` on Render to the Cloudflare address.
+2. Supabase: new project, fill in `backend/.env`, then run `backend/.venv/bin/python scripts/setup_supabase.py` (tables, private `reports` bucket, nightly clean-up).
+3. API: `npx supabase login` once, then `scripts/deploy_api.sh`.
+4. Cloudflare Pages: root `web`, build `npm run build`, output `out`, `NEXT_PUBLIC_API_URL` = the address the last step printed.
+5. If the website is not `mycareos.pages.dev`, set `CORS_ORIGINS` in Supabase to its address.
 6. Add the `PG*` secrets on GitHub so the nightly pipeline runs (this also stops the free database from pausing).
 7. Back up weekly with `pg_dump` (the command is in DEPLOY.md), as the free plan has no backups.
 

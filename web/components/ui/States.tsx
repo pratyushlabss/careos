@@ -26,8 +26,8 @@ export function Skeleton({ rows = 4, label = "Loading" }: { rows?: number; label
 export function WakingCard() {
   return (
     <div className="flex animate-rise flex-col gap-1 rounded-card bg-tint p-4" role="status" aria-live="polite">
-      <h2 className="text-h2">Waking the server</h2>
-      <p className="text-body">This can take about a minute. Your results will appear here.</p>
+      <h2 className="text-h2">Still loading</h2>
+      <p className="text-body">This is taking longer than usual. Your results will appear here.</p>
     </div>
   );
 }
@@ -38,7 +38,7 @@ export function Loading({ rows = 4 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-8">
       {waking ? <WakingCard /> : null}
-      <Skeleton rows={rows} label={waking ? "Waking the server. This can take about a minute." : "Loading"} />
+      <Skeleton rows={rows} label={waking ? "This is taking longer than usual. Please wait." : "Loading"} />
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function WakingBanner() {
   return (
     <div role="status" className="no-print fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md animate-rise items-center gap-3 rounded-card bg-ink px-4 py-3 text-small text-ground">
       <span className="size-2 animate-shimmer rounded-full bg-lavender" aria-hidden />
-      Waking the server. This can take about a minute.
+      This is taking longer than usual. Please wait.
     </div>
   );
 }
@@ -73,18 +73,19 @@ export function ErrorState({ message, onRetry, title = "We could not load this" 
 }
 
 /** Figma No results yet (4:655). */
-export function NoResults({ title = "Add your first report" }: { title?: string }) {
+/** With no person yet (a new account), the next step is adding one; after that, a report. */
+export function NoResults({ noPerson = false }: { noPerson?: boolean }) {
   return (
     <div className="flex animate-rise flex-col gap-6">
       <div className="grid h-[190px] place-items-center rounded-card bg-lavender">
         <EmptyTube />
       </div>
       <div className="flex flex-col gap-2">
-        <h2 className="text-h1">{title}</h2>
+        <h2 className="text-h1">{noPerson ? "Add a person first" : "Add your first report"}</h2>
         <p className="text-body">Your results will show here with their normal range. Trends start once a test has three results.</p>
       </div>
-      <ButtonLink href="/upload/" full className="wide:w-auto wide:self-start">
-        Add a report
+      <ButtonLink href={noPerson ? "/profiles/" : "/upload/"} full className="wide:w-auto wide:self-start">
+        {noPerson ? "Add a person" : "Add a report"}
       </ButtonLink>
     </div>
   );

@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import guidance as g
 from ..auth import User, current_user, owned_profile
@@ -102,7 +102,8 @@ def list_workouts(profile: Profile = Depends(owned_profile), db: Session = Depen
                   days: int = Query(28, ge=1, le=366)) -> list[dict]:
     since = local_today(profile, utcnow()) - timedelta(days=days - 1)
     rows = db.scalars(select(Workout).where(Workout.profile_id == profile.id, Workout.done_on >= since)
-                      .order_by(Workout.done_on.desc(), Workout.created_at.desc()))
+                      .order_by(Workout.done_on.desc(), Workout.created_at.desc())
+                      .options(selectinload(Workout.sets)))
     return [workout_json(w) for w in rows]
 
 
@@ -165,8 +166,8 @@ def _readiness(db: Session, profile: Profile, today: date) -> tuple[dict, dict]:
 def _sessions(db: Session, profile: Profile) -> dict[str, list[dict]]:
     """Per exercise, one entry per workout: completed if every set was, effort = hardest set."""
     out: dict[str, list[dict]] = {}
-    rows = db.scalars(select(Workout).where(Workout.profile_id == profile.id).order_by(Workout.done_on,
-                                                                                       Workout.created_at))
+    rows = db.scalars(select(Workout).where(Workout.profile_id == profile.id)
+                      .order_by(Workout.done_on, Workout.created_at).options(selectinload(Workout.sets)))
     for w in rows:
         per: dict[str, list[WorkoutSet]] = {}
         for s in w.sets:
@@ -357,7 +358,8 @@ def _plan(db: Session, profile: Profile, plan_id: str) -> RecoveryPlan:
 def list_plans(profile: Profile = Depends(owned_profile), db: Session = Depends(get_db)) -> list[dict]:
     today = local_today(profile, utcnow())
     rows = db.scalars(select(RecoveryPlan).where(RecoveryPlan.profile_id == profile.id)
-                      .order_by(RecoveryPlan.status, RecoveryPlan.starts_on.desc()))
+                      .order_by(RecoveryPlan.status, RecoveryPlan.starts_on.desc())
+                      .options(selectinload(RecoveryPlan.steps), selectinload(RecoveryPlan.pain_logs)))
     return [plan_json(p, today) for p in rows]
 
 

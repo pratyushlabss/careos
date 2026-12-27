@@ -9,13 +9,14 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..auth import User, current_user, owned_profile
 from ..db import get_db
-from ..models import Profile, Share, aware, now
+from ..models import Medicine, Profile, RecoveryPlan, Report, Share, Visit, Workout, aware, now
 from ..services import (
     audit,
+    delete_profiles,
     event_json,
     medicine_json,
     profile_json,
@@ -23,7 +24,6 @@ from ..services import (
     report_json,
     vital_json,
 )
-from ..storage import get_storage
 from ..summary import build_summary
 from .insights import pdf_response
 
@@ -54,6 +54,19 @@ def health_export(p: Profile) -> dict:
         "visits": [_plain(v) | {"questions": [_plain(q) for q in v.questions]} for v in p.visits],
         "emergency_cards": [_plain(x) for x in p.emergency_cards],
     }
+
+
+# Each table once, however many rows or profiles there are.
+EVERYTHING = [
+    selectinload(Profile.reports).selectinload(Report.results),
+    selectinload(Profile.medicines).selectinload(Medicine.doses),
+    selectinload(Profile.workouts).selectinload(Workout.sets),
+    selectinload(Profile.recovery_plans).selectinload(RecoveryPlan.steps),
+    selectinload(Profile.recovery_plans).selectinload(RecoveryPlan.pain_logs),
+    selectinload(Profile.visits).selectinload(Visit.questions),
+    *(selectinload(x) for x in (Profile.vitals, Profile.reminders, Profile.events, Profile.shares, Profile.daily_logs,
+                                Profile.symptoms, Profile.goals, Profile.check_ups, Profile.emergency_cards)),
+]
 GONE = "This link has expired or was revoked. Ask the person who shared it for a new link."
 
 
@@ -140,7 +153,7 @@ def shared_pdf(token: str, db: Session = Depends(get_db)) -> Response:
 @router.get("/me/export")
 def export_me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
     out = []
-    for p in db.scalars(select(Profile).where(Profile.user_id == user.id)):
+    for p in db.scalars(select(Profile).where(Profile.user_id == user.id).options(*EVERYTHING)):
         out.append({**profile_json(p), "consent_at": aware(p.consent_at).isoformat(),
                     "reports": [report_json(r, with_rows=True) | {"raw_json": r.raw_json} for r in p.reports],
                     "vitals": [vital_json(v) for v in p.vitals],
@@ -157,13 +170,8 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
 
 @router.delete("/me/data", status_code=204)
 def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
-    storage = get_storage()
     profiles = db.scalars(select(Profile).where(Profile.user_id == user.id)).all()
-    for p in profiles:
-        for r in p.reports:
-            if r.storage_path:
-                storage.delete(r.storage_path)
-        db.delete(p)
+    delete_profiles(db, [p.id for p in profiles])
     audit(db, user.id, None, "delete", f"all data: {len(profiles)} profiles")
     db.commit()
     return Response(status_code=204)

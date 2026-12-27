@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import guidance as g
 from ..auth import owned_profile
@@ -121,7 +121,7 @@ def check_ups(profile: Profile = Depends(owned_profile), db: Session = Depends(g
                 "source": "reminder", "rule": None}
         if r.due_on <= today:
             due.append({**item, "subtitle": f"Was due {_fmt_day(r.due_on)}"})
-        elif (r.due_on - today).days <= 120:
+        else:  # this is the only screen that lists reminders, so none may be left out
             upcoming.append({**item, "subtitle": f"Due {_fmt_day(r.due_on, True)}" + (f", {r.note}" if r.note else "")})
     for c in rows:
         out = _checkup_out(c, today)
@@ -143,6 +143,7 @@ def check_ups(profile: Profile = Depends(owned_profile), db: Session = Depends(g
            for p in g.programme_checkups(age_of(profile, today), profile.sex, recent_bp, recent_sugar)
            if p["title"].lower() not in have]
     done.sort(key=lambda x: x["done_on"], reverse=True)
+    upcoming.sort(key=lambda x: x["due_on"])
     return {"due_now": due, "ask_next_visit": ask, "done": done, "upcoming": upcoming,
             "intro": "Reminders based on your age, sex and results. Your clinic decides what you need."}
 
@@ -235,7 +236,8 @@ def propose_reminders(notes: str, visit_day: date) -> list[dict]:
 
 @router.get("/profiles/{pid}/visits", response_model=list[VisitOut])
 def list_visits(profile: Profile = Depends(owned_profile), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(Visit).where(Visit.profile_id == profile.id).order_by(Visit.starts_at.desc()))
+    rows = db.scalars(select(Visit).where(Visit.profile_id == profile.id).order_by(Visit.starts_at.desc())
+                      .options(selectinload(Visit.questions)))
     return [visit_json(v, profile, utcnow()) for v in rows]
 
 
@@ -281,7 +283,9 @@ def visit_prep(vid: str, profile: Profile = Depends(owned_profile), db: Session 
     syms = [s for s in db.scalars(select(Symptom).where(Symptom.profile_id == profile.id)
                                   .order_by(Symptom.started_on.desc()))
             if s.add_to_visit or (s.ended_on is None and (today - s.started_on).days <= 60)]
-    meds = [medicine_json(m, today) for m in profile.medicines if m.stopped_on is None or m.stopped_on >= today]
+    meds = [medicine_json(m, today) for m in db.scalars(
+        select(Medicine).where(Medicine.profile_id == profile.id).options(selectinload(Medicine.doses)))
+        if m.stopped_on is None or m.stopped_on >= today]
     if bpw["average"]:
         bp_sub = f"Average {bpw['average']['systolic']}/{bpw['average']['diastolic']} mmHg"
     elif bpw["started"]:
@@ -482,8 +486,11 @@ def sunday_review(profile: Profile = Depends(owned_profile), db: Session = Depen
     start = week_start(day or today)
     end = start + timedelta(days=6)
     last = min(end, today)
+    before = start - timedelta(days=7)
+    logs_between(db, profile, before, end)  # load both weeks at once; the calls below reuse them
+    workouts_between(db, profile, before, end)
     logs = logs_between(db, profile, start, end)
-    prev_logs = logs_between(db, profile, start - timedelta(days=7), start - timedelta(days=1))
+    prev_logs = logs_between(db, profile, before, start - timedelta(days=1))
     act = activity_week(db, profile, start)
     prev_act = activity_week(db, profile, start - timedelta(days=7))
     meds = list(profile.medicines)
@@ -565,7 +572,7 @@ def search(profile: Profile = Depends(owned_profile), db: Session = Depends(get_
                      "snippet": reports[x.report_id].lab_name if x.report_id in reports else None,
                      "date": x.taken_on.isoformat() if x.taken_on else None,
                      "link": f"/report?id={x.report_id}"})
-    for v in db.scalars(select(Visit).where(Visit.profile_id == profile.id)):
+    for v in db.scalars(select(Visit).where(Visit.profile_id == profile.id).options(selectinload(Visit.questions))):
         if has(v.title, v.clinician, v.place, v.after_notes):
             hits.append({"kind": "visit", "id": v.id, "title": v.title, "snippet": snip(v.after_notes) or v.clinician,
                          "date": local_date(aware(v.starts_at), profile).isoformat(), "link": f"/visit?id={v.id}"})

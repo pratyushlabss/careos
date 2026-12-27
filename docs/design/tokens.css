@@ -18,8 +18,21 @@
   --color-ground: #ffffff;
   --color-tint: #f5f1fb;
   --color-lavender: #d8c7f1;
+  /* Background of the v2 3D scenes. */
+  --color-mist: #e6dbf6;
   --color-primary: #5b3a8c;
   --color-primary-deep: #3a2160;
+
+  /* The navigation and dark tiles (v2): deep purple in both modes, lavender for the active item. */
+  --color-shell: #3a2160;
+  --color-shell-ink: #ffffff;
+  --color-shell-soft: #d8c7f1;
+  --color-shell-on: #d8c7f1;
+  --color-shell-on-ink: #1d1530;
+  /* Status colours that stay readable on the shell. Always beside an icon and words. */
+  --color-shell-good: #7fd6a0;
+  --color-shell-warn: #f0c67e;
+  --color-shell-bad: #ff9d94;
 
   --color-good: #156c3f;
   --color-good-tint: #ddf2e5;
@@ -38,21 +51,25 @@
   /* Dialog backdrop: ink at 40%. */
   --color-scrim: rgb(29 21 48 / 0.4);
 
-  --font-sans: "Anek Latin Variable", "Anek Latin", system-ui, sans-serif;
+  --font-sans: "Anek Latin Variable", "Anek Latin", "Anek Fallback", system-ui, sans-serif;
 
   /* Type scale: size / line height / weight from the Figma text styles. */
   --text-display: 40px;
   --text-display--line-height: 42px;
   --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
   --text-display-lg: 64px;
   --text-display-lg--line-height: 66px;
   --text-display-lg--font-weight: 700;
+  --text-display-lg--letter-spacing: -0.02em;
   --text-h1: 28px;
-  --text-h1--line-height: 34px;
-  --text-h1--font-weight: 600;
+  --text-h1--line-height: 32px;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.012em;
   --text-h1-lg: 40px;
-  --text-h1-lg--line-height: 44px;
-  --text-h1-lg--font-weight: 600;
+  --text-h1-lg--line-height: 42px;
+  --text-h1-lg--font-weight: 700;
+  --text-h1-lg--letter-spacing: -0.012em;
   --text-h2: 20px;
   --text-h2--line-height: 26px;
   --text-h2--font-weight: 600;
@@ -62,6 +79,12 @@
   --text-value-lg: 40px;
   --text-value-lg--line-height: 44px;
   --text-value-lg--font-weight: 700;
+  --text-value-lg--letter-spacing: -0.02em;
+  /* Big number on a dashboard tile (v2). */
+  --text-figure: 44px;
+  --text-figure--line-height: 44px;
+  --text-figure--font-weight: 700;
+  --text-figure--letter-spacing: -0.02em;
   --text-body: 16px;
   --text-body--line-height: 24px;
   --text-small: 14px;
@@ -83,7 +106,7 @@
 
   /* Layout */
   --breakpoint-wide: 900px;
-  --container-page: 1120px;
+  --container-page: 1200px;
   --container-read: 640px;
 
   /* Motion (Figma prototype): tabs dissolve 150 ms, screens push 250 ms, story frames 900 ms. */
@@ -93,6 +116,18 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-figma-out: cubic-bezier(0, 0, 0.58, 1);
   --ease-figma-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+}
+
+/* v2 reads one step larger on wide screens. Phones keep Figma's 16 and 14. */
+@media (min-width: 900px) {
+  :root {
+    --text-body: 17px;
+    --text-body--line-height: 26px;
+    --text-small: 15px;
+    --text-small--line-height: 21px;
+    --text-h2: 21px;
+    --text-h2--line-height: 27px;
+  }
 }
 
 /* Spacing tokens from Figma (space/4, 8, 12, 16, 20, 24, 32, 48, 64) are the 4 px Tailwind scale:
@@ -113,8 +148,14 @@
   --color-ground: #17111f;
   --color-tint: #241b33;
   --color-lavender: #3a2a57;
+  --color-mist: #3a2a57;
   --color-primary: #bfa3ec;
   --color-primary-deep: #d8c7f1;
+  --color-shell: #2a1f3d;
+  --color-shell-ink: #f3eefa;
+  --color-shell-soft: #cbbbe4;
+  --color-shell-on: #bfa3ec;
+  --color-shell-on-ink: #17111f;
   --color-good: #7fd6a3;
   --color-good-tint: #173626;
   --color-good-zone: #2e7a50;
@@ -140,8 +181,14 @@
     --color-ground: #17111f;
     --color-tint: #241b33;
     --color-lavender: #3a2a57;
+    --color-mist: #3a2a57;
     --color-primary: #bfa3ec;
     --color-primary-deep: #d8c7f1;
+    --color-shell: #2a1f3d;
+    --color-shell-ink: #f3eefa;
+    --color-shell-soft: #cbbbe4;
+    --color-shell-on: #bfa3ec;
+    --color-shell-on-ink: #17111f;
     --color-good: #7fd6a3;
     --color-good-tint: #173626;
     --color-good-zone: #2e7a50;

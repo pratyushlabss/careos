@@ -24,3 +24,5 @@ web/tsconfig.tsbuildinfo
 *.pdf
 !backend/tests/**/*.pdf
 ml_output/
+.wrangler/
+supabase/.temp/

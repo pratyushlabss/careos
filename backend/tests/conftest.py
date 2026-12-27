@@ -1,5 +1,8 @@
+import inspect
 import io
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +17,11 @@ def settings_env(tmp_path, monkeypatch):
     pg = os.environ.get("TEST_DATABASE_URL")  # set in CI to run every test on PostgreSQL with the migration
     monkeypatch.setenv("DATABASE_URL", pg or f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
+    if folder := os.environ.get("EDGE_STORAGE_DIR"):  # the function's own folder, empty for each test
+        for old in Path(folder).iterdir():
+            shutil.rmtree(old)
+        (tmp_path / "storage").symlink_to(folder)
+    monkeypatch.setenv("STORAGE_MODE", "local")  # backend/.env may point at the real Supabase bucket
     monkeypatch.setenv("AUTH_MODE", "demo")
     monkeypatch.setenv("GROQ_API_KEY", "")
     monkeypatch.setenv("NVIDIA_API_KEY", "")
@@ -33,8 +41,29 @@ def settings_env(tmp_path, monkeypatch):
     db.reset_caches()
 
 
+EDGE_URL = os.environ.get("EDGE_URL")  # the same HTTP tests against the Supabase Edge Function (scripts/test_edge.sh)
+# These change Python's own clock or functions, which another process cannot see.
+IN_PROCESS = {"monkeypatch", "caplog", "frozen", "supabase_mode"}
+
+
+def pytest_collection_modifyitems(items):
+    if not EDGE_URL:
+        return
+    for item in items:
+        if "client" not in item.fixturenames:
+            item.add_marker(pytest.mark.skip(reason="does not call the API"))
+        elif IN_PROCESS & set(inspect.signature(item.function).parameters):
+            item.add_marker(pytest.mark.skip(reason="changes the Python process"))
+
+
 @pytest.fixture()
 def client(settings_env):
+    if EDGE_URL:
+        import httpx
+
+        with httpx.Client(base_url=EDGE_URL, timeout=30) as c:
+            yield c
+        return
     from app.main import app
 
     with TestClient(app) as c:

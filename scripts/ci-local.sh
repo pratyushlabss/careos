@@ -20,11 +20,14 @@ pg_ctl -D "$TMP/pg" -o "-p $PORT -k $TMP" -l "$TMP/pg.log" start >/dev/null
 sleep 2
 export PGHOST=localhost PGPORT=$PORT PGUSER=postgres PGDATABASE=mycareos
 psql -q -d postgres -c "create database mycareos"
-psql -q -v ON_ERROR_STOP=1 -f supabase/ci_shim.sql -f supabase/migrations/001_init.sql
+psql -q -v ON_ERROR_STOP=1 -f supabase/ci_shim.sql $(printf -- "-f %s " supabase/migrations/*.sql)
 DB_URL="postgresql://postgres@localhost:$PORT/mycareos"
 
 echo "== pytest (PostgreSQL)"
 (cd backend && TEST_DATABASE_URL=$DB_URL .venv/bin/pytest)
+
+echo "== Edge Function"
+(unset PGHOST PGPORT PGUSER PGDATABASE; scripts/test_edge.sh)
 
 echo "== sample data, dbt build"
 DATABASE_URL=$DB_URL STORAGE_DIR="$TMP/storage" backend/.venv/bin/python pipeline/scripts/sample_data.py

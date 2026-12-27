@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .catalog import MARKERS
+from .db import once
 from .models import AuditLog, Event, Medicine, Profile, Reminder, Report, Result, Vital, aware
+from .storage import get_storage
 
 
 def audit(db: Session, user_id: str | None, profile_id: str | None, action: str, detail: str | None = None) -> None:
@@ -30,10 +32,22 @@ def profile_json(p: Profile) -> dict:
 
 
 def confirmed_results(db: Session, profile_id: str, codes: list[str] | None = None) -> list[Result]:
-    q = select(Result).where(Result.profile_id == profile_id, Result.confirmed.is_(True))
-    if codes:
-        q = q.where(Result.marker_code.in_(codes))
-    return list(db.scalars(q.order_by(Result.taken_on, Result.id)))
+    q = select(Result).where(Result.profile_id == profile_id, Result.confirmed.is_(True)) \
+        .order_by(Result.taken_on, Result.id)
+    if codes and "loaded" not in db.info:
+        return list(db.scalars(q.where(Result.marker_code.in_(codes))))
+    rows = once(db, ("results", profile_id), lambda: list(db.scalars(q)))
+    return [r for r in rows if not codes or r.marker_code in codes]
+
+
+def reminders_of(db: Session, profile_id: str) -> list[Reminder]:
+    return once(db, ("reminders", profile_id), lambda: list(db.scalars(
+        select(Reminder).where(Reminder.profile_id == profile_id).order_by(Reminder.due_on))))
+
+
+def latest_vital(db: Session, profile_id: str) -> Vital | None:
+    return once(db, ("latest_vital", profile_id), lambda: db.scalar(
+        select(Vital).where(Vital.profile_id == profile_id).order_by(Vital.taken_at.desc()).limit(1)))
 
 
 def by_marker(results: list[Result]) -> dict[str, list[Result]]:
@@ -41,6 +55,18 @@ def by_marker(results: list[Result]) -> dict[str, list[Result]]:
     for r in sorted(results, key=lambda r: (r.taken_on, r.id)):
         out[r.marker_code].append(r)
     return dict(out)
+
+
+def delete_profiles(db: Session, profile_ids: list[str]) -> None:
+    """Files first: if storage fails, this raises and the rows stay, so the delete can be tried again.
+    The database removes every row that belongs to the profiles."""
+    if not profile_ids:
+        return
+    files = db.scalars(select(Report.storage_path).where(Report.profile_id.in_(profile_ids),
+                                                         Report.storage_path.is_not(None))).all()
+    if files:
+        get_storage().delete(*files)
+    db.execute(delete(Profile).where(Profile.id.in_(profile_ids)))
 
 
 def result_json(r: Result) -> dict:

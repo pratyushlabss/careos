@@ -28,7 +28,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="MyCareOS API", version="3.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_list, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-                   allow_headers=["Authorization", "Content-Type"])
+                   allow_headers=["Authorization", "Content-Type"],
+                   max_age=7200)  # browsers ask permission before each address; let them remember for two hours
 
 
 @app.middleware("http")

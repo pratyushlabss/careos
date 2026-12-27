@@ -5,8 +5,8 @@ This guide puts MyCareOS online using free plans only:
 | Part | Service | Free plan limits that matter |
 |---|---|---|
 | Website | Cloudflare Pages | none for this app |
-| API | Render, Singapore | sleeps after 15 minutes without visits; the first visit after that takes about a minute (the website shows "Waking the server") |
-| Database, sign-in, report files | Supabase, Singapore | pauses after a week without use (the nightly pipeline prevents this); **no backups** (see step 9) |
+| API | Supabase Edge Function `api`, run in Ireland next to the database | check the current free limits on supabase.com/pricing |
+| Database, sign-in, report files | Supabase, Ireland | pauses after a week without use (the nightly pipeline prevents this); **no backups** (see step 9) |
 | Nightly pipeline | GitHub Actions | none for this app |
 | Pipeline dashboard (optional) | Streamlit Community Cloud | public apps only; it shows aggregates, never names |
 
@@ -21,12 +21,12 @@ Set aside about an hour. You need a GitHub account and an email address. Menus o
 | `DATABASE_URL` | Render | Supabase: **Connect** (top bar) → **Session pooler** → URI. Replace `[YOUR-PASSWORD]` with your database password |
 | `SUPABASE_URL` | Render; also `NEXT_PUBLIC_SUPABASE_URL` in Cloudflare | Supabase: **Project Settings → Data API** → Project URL |
 | `SUPABASE_SERVICE_KEY` | Render only (secret) | Supabase: **Project Settings → API Keys** → `service_role` (or "secret") key |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Cloudflare | Supabase: **Project Settings → API Keys** → `anon` (or "publishable") key. This one is public by design |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cloudflare | Supabase: **Project Settings → API Keys** → "publishable" key. This one is public by design |
 | `GROQ_API_KEY` | Render only (secret) | console.groq.com → **API Keys** → **Create API Key** |
 | `NVIDIA_API_KEY` | Render only (secret) | build.nvidia.com → sign in → any model page → **Get API Key** |
 | `JWT_SECRET` | Render | Render creates it for you (`generateValue` in `render.yaml`) |
-| `CORS_ORIGINS` | Render | your Cloudflare Pages address from step 6, for example `https://mycareos.pages.dev` |
-| `NEXT_PUBLIC_API_URL` | Cloudflare | your Render address from step 5, for example `https://mycareos-api.onrender.com` |
+| `CORS_ORIGINS` | Render | already set in `render.yaml` to `https://mycareos.pages.dev`; change it there if the website moves |
+| `NEXT_PUBLIC_API_URL` | Cloudflare | the API address from step 5 |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | GitHub secrets | Supabase: **Connect → Session pooler** → "View parameters": host, port (5432), user (`postgres.<project-ref>`), your database password |
 
 **Rule:** no secret ever goes in the code or in a `NEXT_PUBLIC_` variable. Everything starting with `NEXT_PUBLIC_` is visible to anyone who opens the website.
@@ -49,12 +49,12 @@ Set aside about an hour. You need a GitHub account and an email address. Menus o
 ## 2. Create the Supabase project
 
 1. Go to supabase.com → **Start your project** → sign in with GitHub.
-2. Click **New project**. Name: `mycareos`. Set a strong **Database password** and save it in a password manager. **Region: Southeast Asia (Singapore)**. Plan: **Free**. Click **Create new project** and wait about two minutes.
-3. Left menu → **SQL Editor** → **New query**. Open `supabase/migrations/001_init.sql` from this repo, copy all of it, paste it in, and click **Run**. You should see "Success. No rows returned". Then do the same with `supabase/migrations/002_health_system.sql` (the version 3 tables for tracking, workouts, recovery, visits and the emergency card).
-4. Left menu → **Storage** → **New bucket**. Name: `reports`. Leave **Public bucket** OFF. Click **Create**.
+2. Click **New project**. Name: `mycareos`. Set a strong **Database password** and save it in a password manager. **Region:** pick one and use the matching Render region in `render.yaml` (Ireland with Frankfurt, which is how it is set now, or Singapore with Singapore). Plan: **Free**. Click **Create new project** and wait about two minutes.
+3. Copy `backend/.env.example` to `backend/.env` and fill in `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (the table above says where to find each one).
+4. From the repo root, run `backend/.venv/bin/python scripts/setup_supabase.py`. It creates the tables, the private `reports` bucket (8 MB, PDF and photos only) and the nightly clean-up of demo data, then checks them. Run it again after adding a migration, or to set up a project in another region: Supabase cannot move an existing project.
 5. Left menu → **Authentication** → **Sign In / Providers** → make sure **Email** is enabled.
 6. **Authentication → JWT Keys** (sometimes under **Project Settings → JWT Keys**): MyCareOS checks sign-in tokens with your project's public signing keys (ES256 or RS256). New projects use these already. If the page says you are on the legacy JWT secret, click **Migrate to JWT signing keys** and follow the steps.
-7. Collect the values in the table above: Project URL, anon key, service_role key, and the **Session pooler** connection string.
+7. Collect the values in the table above: Project URL, publishable key, secret key, and the **Session pooler** connection string.
 
 ## 3. Get the AI keys
 
@@ -65,18 +65,25 @@ Photos of reports are sent to these providers. Text PDFs are never sent anywhere
 
 ## 4. Choose how people sign in
 
-- **Supabase sign-in (real accounts):** keep `AUTH_MODE=supabase` in `render.yaml`. People get an email link to sign in.
+- **Supabase sign-in (real accounts):** set `AUTH_MODE=supabase` in `render.yaml`. People get an email link to sign in.
 - **Public demo only:** change it to `AUTH_MODE=demo`. Anyone can open a private sample account; demo data is deleted after two days. Use this for a portfolio. Tell visitors not to upload real reports.
 
-## 5. Deploy the API on Render
+- **Both (how it is set now):** `AUTH_MODE=both` keeps the demo button next to real sign-in. It needs a random `JWT_SECRET`, which Render makes for you.
 
-1. Go to render.com → sign in with GitHub.
-2. Click **New** → **Blueprint**. Pick your `mycareos` repository. Render reads `render.yaml` and shows one service, `mycareos-api`, on the **Free** plan in **Singapore**.
-3. Fill in the values marked "sync: false": `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `GROQ_API_KEY`, `NVIDIA_API_KEY`. For `CORS_ORIGINS`, type `https://example.com` for now: you will fix it in step 7.
-4. Click **Apply**. The first build takes about five minutes (it installs packages and trains the models).
-5. When it says **Live**, copy the address at the top, for example `https://mycareos-api.onrender.com`. Open `<that address>/health`: you should see `{"status":"ok"}`.
+## 5. Publish the API on Supabase
 
-The API runs one worker and uses about 100 MB of memory, well under the free plan's 512 MB.
+The API is the Edge Function in `supabase/functions/api`. From the main folder:
+
+```bash
+npx supabase login        # once
+scripts/deploy_api.sh
+```
+
+It prints the address, `https://<project-ref>.supabase.co/functions/v1/api`. Open `<that address>/health`: you should see `{"status":"ok"}`. Supabase gives the function its database address and secret key, so nothing has to be copied. Optional settings, under **Edge Functions → Secrets**: `GROQ_API_KEY` and `NVIDIA_API_KEY` (photos and Ask), `CORS_ORIGINS` (if the website moves), `AUTH_MODE` (`both`, `supabase` or `demo`).
+
+The rules, texts and demo data come from the Python code in `backend/app`. After changing them, run `backend/.venv/bin/python scripts/export_edge_data.py` from `backend/`, then `scripts/test_edge.sh`, then publish again. A change to a route's logic must be made in both places; `scripts/test_edge.sh` runs the same tests against the function.
+
+**Render instead:** `render.yaml` still runs the Python API there. Where this guide says Render, it means this option.
 
 ## 6. Deploy the website on Cloudflare Pages
 
@@ -89,13 +96,22 @@ The API runs one worker and uses about 100 MB of memory, well under the free pla
    - Root directory (advanced): `web`
 4. **Environment variables** (Production):
    - `NODE_VERSION` = `22`
-   - `NEXT_PUBLIC_API_URL` = your Render address from step 5
-   - Only with Supabase sign-in: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_API_URL` = the API address from step 5
+   - Only with Supabase sign-in: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 5. Click **Save and Deploy**. When done, copy your address, for example `https://mycareos.pages.dev`.
+
+**Or deploy from your computer**, without connecting GitHub. In `web/`:
+
+```bash
+npx wrangler login
+NEXT_PUBLIC_API_URL=https://<project-ref>.supabase.co/functions/v1/api npm run deploy
+```
+
+It builds the site, checks it does not point at your own computer, and uploads it. The Supabase settings come from `web/.env.local`.
 
 ## 7. Connect the pieces
 
-1. **Render** → `mycareos-api` → **Environment** → set `CORS_ORIGINS` to your exact Cloudflare address (no slash at the end). **Save changes**. Render redeploys. Only this address can now call the API.
+1. If your website is not `https://mycareos.pages.dev`: **Supabase → Edge Functions → Secrets** → set `CORS_ORIGINS` to your exact Cloudflare address (no slash at the end). Only this address can now call the API.
 2. With Supabase sign-in: **Supabase → Authentication → URL Configuration** → **Site URL** = your Cloudflare address. Under **Redirect URLs** add `https://<your-site>/home/`.
 3. Open your website. Click **Open the demo** (demo mode) or sign in with your email (Supabase mode).
 

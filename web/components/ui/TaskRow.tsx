@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { useId, type ReactNode } from "react";
+import { Icon } from "@/components/ui/Icon";
 import { TickBox } from "@/components/ui/Field";
 
 /**
@@ -53,6 +55,29 @@ export function TaskRow({
           ) : null}
         </span>
       </label>
+    </li>
+  );
+}
+
+/** A Task row for something done on another screen (a check-in, a workout): the whole row opens it. */
+export function TaskLink({ title, sub, checked, href }: { title: ReactNode; sub?: ReactNode; checked: boolean; href: string }) {
+  return (
+    <li className="border-b border-line">
+      <Link href={href} className="-mx-3 flex min-h-12 items-center gap-3 rounded-card px-3 py-3 transition-colors duration-150 hover:bg-tint active:bg-lavender">
+        <span
+          aria-hidden
+          className={`grid size-7 shrink-0 place-items-center rounded-label border-[1.5px] ${checked ? "border-primary bg-primary text-ground" : "border-muted bg-ground"}`}
+        >
+          {checked ? <Icon name="check" size={20} /> : null}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={`text-body font-semibold ${checked ? "text-muted" : "text-ink"}`}>
+            {title}
+            <span className="sr-only">{checked ? ", done" : ", to do"}</span>
+          </span>
+          {sub ? <span className="text-small text-muted">{sub}</span> : null}
+        </span>
+      </Link>
     </li>
   );
 }

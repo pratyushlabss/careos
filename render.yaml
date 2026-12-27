@@ -1,10 +1,13 @@
-# Render Blueprint: the API on the free plan in Singapore, one worker.
+# Render Blueprint: the API on the free plan, one worker.
+# The region must be the one nearest the DATABASE, not the visitors: a page makes many database queries but
+# only a few calls to the API. The Supabase project is in Ireland (eu-west-1), so this is Frankfurt.
+# If you move the database to Singapore, change this to singapore. Render cannot move an existing service.
 services:
   - type: web
     name: mycareos-api
     runtime: python
     plan: free
-    region: singapore
+    region: frankfurt
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python -m ml.train
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
@@ -16,7 +19,7 @@ services:
       - key: WEB_CONCURRENCY
         value: "1"
       - key: AUTH_MODE
-        value: supabase # use "demo" for a public demo with sample data and no accounts
+        value: both # real accounts and the demo button. Or "supabase" (accounts only) or "demo" (demo only)
       - key: STORAGE_MODE
         value: supabase
       - key: JWT_SECRET
@@ -24,7 +27,7 @@ services:
       - key: DATABASE_URL
         sync: false # Supabase session pooler connection string
       - key: SUPABASE_URL
-        sync: false
+        value: https://vzwtkubsrdsyivqtniqq.supabase.co # public address, not a secret
       - key: SUPABASE_SERVICE_KEY
         sync: false
       - key: GROQ_API_KEY
@@ -32,4 +35,4 @@ services:
       - key: NVIDIA_API_KEY
         sync: false
       - key: CORS_ORIGINS
-        sync: false # your Cloudflare Pages address, for example https://mycareos.pages.dev
+        value: https://mycareos.pages.dev # the website; only this address can call the API from a browser

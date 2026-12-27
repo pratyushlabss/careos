@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..auth import owned_profile
 from ..clock import local_date, local_today, utcnow
@@ -100,7 +100,8 @@ class DoseIn(BaseModel):
 
 
 def _medicines(db: Session, profile: Profile) -> list[Medicine]:
-    return list(db.scalars(select(Medicine).where(Medicine.profile_id == profile.id).order_by(Medicine.name)))
+    return list(db.scalars(select(Medicine).where(Medicine.profile_id == profile.id).order_by(Medicine.name)
+                           .options(selectinload(Medicine.doses))))
 
 
 @router.get("/profiles/{pid}/medicines", response_model=list[MedicineOut])
@@ -212,7 +213,8 @@ def add_event(body: EventIn, profile: Profile = Depends(owned_profile), db: Sess
 def timeline(profile: Profile = Depends(owned_profile), db: Session = Depends(get_db),
              kind: str | None = Query(None, pattern="^(report|visit|prescription|note|medicine)$")) -> list[dict]:
     items: list[dict] = []
-    for r in db.scalars(select(Report).where(Report.profile_id == profile.id, Report.status == "confirmed")):
+    for r in db.scalars(select(Report).where(Report.profile_id == profile.id, Report.status == "confirmed")
+                        .options(selectinload(Report.results))):
         flagged = sum(1 for x in r.results if x.status == "out_of_range")
         items.append({"kind": "report", "id": r.id, "date": r.taken_on.isoformat(),
                       "title": r.lab_name or "Lab report",
@@ -221,7 +223,7 @@ def timeline(profile: Profile = Depends(owned_profile), db: Session = Depends(ge
     for e in db.scalars(select(Event).where(Event.profile_id == profile.id)):
         items.append({"kind": e.kind, "id": e.id, "date": e.happened_on.isoformat(), "title": e.title,
                       "detail": e.notes, "report_id": None})
-    for m in _medicines(db, profile):
+    for m in db.scalars(select(Medicine).where(Medicine.profile_id == profile.id).order_by(Medicine.name)):
         items.append({"kind": "medicine", "id": m.id, "date": m.started_on.isoformat(),
                       "title": f"Started {m.name}", "detail": ", ".join(x for x in [m.dose, m.schedule] if x) or None,
                       "report_id": None})

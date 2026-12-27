@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { errorText, isWaking, subscribeWaking } from "./api";
+import { peek, remember } from "./cache";
 
 interface State<T> {
   key: string | null;
@@ -12,6 +13,7 @@ interface State<T> {
 /**
  * Load data for a key. Data for a different key is never shown while the new one loads.
  * `key` null means "not ready yet" (for example no profile chosen).
+ * Going back to a screen shows its last data at once and refreshes it behind the scenes.
  */
 export function useLoad<T>(key: string | null, load: () => Promise<T>) {
   const [tick, setTick] = useState(0);
@@ -28,17 +30,30 @@ export function useLoad<T>(key: string | null, load: () => Promise<T>) {
     let live = true;
     loader
       .current()
-      .then((d) => live && setState({ key: full, data: d, error: null }))
+      .then((d) => {
+        if (!live) return;
+        remember(key!, d);
+        setState({ key: full, data: d, error: null });
+      })
       .catch((e) => live && setState((s) => ({ key: full, data: s.key?.split("#")[0] === key ? s.data : null, error: errorText(e) })));
     return () => {
       live = false;
     };
   }, [full, key]);
 
-  const setData = useCallback((fn: (d: T) => T) => setState((s) => (s.data === null ? s : { ...s, data: fn(s.data) })), []);
+  const setData = useCallback(
+    (fn: (d: T) => T) =>
+      setState((s) => {
+        if (s.data === null) return s;
+        const data = fn(s.data);
+        if (s.key) remember(s.key.split("#")[0], data);
+        return { ...s, data };
+      }),
+    [],
+  );
   const sameKey = state.key?.split("#")[0] === key;
   return {
-    data: sameKey ? state.data : null,
+    data: sameKey ? (state.data ?? (key ? peek<T>(key) : null)) : key ? peek<T>(key) : null,
     error: state.key === full ? state.error : null,
     loading: Boolean(full) && state.key !== full,
     reload,

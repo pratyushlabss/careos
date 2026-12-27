@@ -9,6 +9,9 @@
 import { ApiError, type Client } from "./api";
 import { bandsFor, fmtValue, gradeValue } from "./markers";
 import { makePdf } from "./minipdf";
+import { sharedQuestions } from "@/features/compare/summary";
+import type { Visit } from "./care";
+import { sampleV3, setSampleReports } from "./sample-v3";
 import { cleanName, fmtDate, rangeText, STATUS_WORDS, todayIso } from "./format";
 import type {
   Alert,
@@ -359,7 +362,7 @@ function reportJson(r: Store["reports"][number], withRows: boolean): Report {
   return withRows ? { ...rest, rows: rows.map((x) => ({ ...x })) } : { ...rest };
 }
 
-function summaryFor(st: Store, pid: string): Summary {
+async function summaryFor(st: Store, pid: string): Promise<Summary> {
   const p = st.profiles.find((x) => x.id === pid)!;
   const v = st.vitals.filter((x) => x.profile_id === pid).sort((a, b) => b.taken_at.localeCompare(a.taken_at))[0] ?? null;
   return {
@@ -373,6 +376,7 @@ function summaryFor(st: Store, pid: string): Summary {
     alerts: alertsFor(st, pid),
     medicines: st.medicines.filter((m) => m.profile_id === pid && m.active).map(medJson),
     latest_vitals: v,
+    questions: sharedQuestions((await sampleV3("GET", `/profiles/${encodeURIComponent(pid)}/visits`)) as Visit[]),
     footer: "MyCareOS explains results. It does not diagnose.",
   };
 }
@@ -388,6 +392,7 @@ function summaryPdf(s: Summary): Blob {
     ...s.alerts.slice(0, 6).map((a) => ({ text: `${a.level[0].toUpperCase()}${a.level.slice(1)}: ${a.title}` })),
     { text: "Medicines (as entered by the patient)", size: 12, bold: true, gap: 26 },
     { text: s.medicines.map((m) => `${m.name}${m.dose ? `, ${m.dose}` : ""}`).join("; ") || "None" },
+    ...(s.questions?.length ? [{ text: "Questions from the patient", size: 12, bold: true, gap: 26 }, ...s.questions.map((q, i) => ({ text: `${i + 1}. ${q}` }))] : []),
     { text: s.footer, gap: 30 },
   ]);
 }
@@ -512,6 +517,7 @@ export function createSampleClient(): Client {
       return st.reports.filter((r) => r.profile_id === pid).sort((a, b) => (b.taken_on ?? "").localeCompare(a.taken_on ?? "")).map((r) => reportJson(r, false));
     },
     async getReport(pid, rid) {
+      setSampleReports(st.reports.filter((r) => r.profile_id === pid && r.status === "confirmed").sort((a, b) => (b.taken_on ?? "").localeCompare(a.taken_on ?? "")).map((r) => r.id));
       await delay();
       const r = report(pid, rid);
       const out = reportJson(r, true);
@@ -660,7 +666,12 @@ export function createSampleClient(): Client {
       const score = ageP + waistP + actP + famP;
       return { score, band: score < 30 ? "low" : score < 60 ? "moderate" : "high", points: { age: ageP, waist: waistP, activity: actP, family: famP }, age };
     },
-    async summaryPdf(pid) { profile(pid); return summaryPdf(summaryFor(st, pid)); },
+    async resultScores(pid) {
+      await delay();
+      profile(pid);
+      return { scores: [], reason: { code: "few", text: "These scores are worked out by the live service, so they are not in the sample." }, used: 0, pressure_used: false, note: "These scores are not a diagnosis.", made_on: "" };
+    },
+    async summaryPdf(pid) { profile(pid); return summaryPdf(await summaryFor(st, pid)); },
     async createShare(pid, body) {
       await delay(400);
       if (!body.consent) throw new ApiError(422, "Tick the consent box to agree to share this summary, then create the link.");
@@ -687,12 +698,12 @@ export function createSampleClient(): Client {
       st = load();
       const s = st.shares.find((x) => x.token === token);
       if (!s || s.revoked_at || s.expires_at <= new Date().toISOString()) throw new ApiError(404, GONE);
-      return { ...summaryFor(st, s.profile_id), expires_at: s.expires_at };
+      return { ...(await summaryFor(st, s.profile_id)), expires_at: s.expires_at };
     },
     async sharedPdf(token) {
       const s = st.shares.find((x) => x.token === token);
       if (!s || s.revoked_at || s.expires_at <= new Date().toISOString()) throw new ApiError(404, GONE);
-      return summaryPdf(summaryFor(st, s.profile_id));
+      return summaryPdf(await summaryFor(st, s.profile_id));
     },
     async exportData() { await delay(); return { exported_on: todayIso(), sample: true, ...st }; },
     async deleteData() {

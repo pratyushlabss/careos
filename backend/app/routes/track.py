@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import guidance as g
 from ..auth import owned_profile
@@ -23,7 +23,8 @@ from ..health import (
     commit_new,
     daily_log_json,
     day_steps,
-    doses_between,
+    dose_rows_between,
+    doses_by_medicine,
     limits_for,
     logs_between,
     owned_row,
@@ -31,7 +32,7 @@ from ..health import (
     symptom_json,
     workouts_between,
 )
-from ..models import DailyLog, DoseLog, Profile, RecoveryPlan, Symptom, Workout, aware
+from ..models import DailyLog, Profile, RecoveryPlan, Symptom, Workout, aware
 from ..rules import alerts_for
 from ..schemas import BpWeekOut, CheckInResult, DailyLogOut, ImportResult, SymptomOut, SymptomResult, TodayOut
 
@@ -62,7 +63,8 @@ def today_view(profile: Profile = Depends(owned_profile), db: Session = Depends(
     meds = [m for m in profile.medicines]
     logs = logs_between(db, profile, start, start + timedelta(days=6))
     ws = workouts_between(db, profile, start, start + timedelta(days=6))
-    doses = doses_between(db, meds, start, start + timedelta(days=6))
+    dose_logs = dose_rows_between(db, meds, start, start + timedelta(days=6))
+    doses = doses_by_medicine(meds, dose_logs)
     week, done_sum, total_sum, steps_today = [], 0, 0, []
     for i in range(7):
         d = start + timedelta(days=i)
@@ -77,11 +79,7 @@ def today_view(profile: Profile = Depends(owned_profile), db: Session = Depends(
             steps_today = steps
 
     tasks = []
-    dose_rows = {}
-    if meds:
-        for row in db.scalars(select(DoseLog).where(DoseLog.medicine_id.in_([m.id for m in meds]),
-                                                    DoseLog.taken_on == today)):
-            dose_rows[row.medicine_id] = row
+    dose_rows = {row.medicine_id: row for row in dose_logs if row.taken_on == today}
     from ..health import medicine_due
 
     for m in sorted(meds, key=lambda m: ({"morning": 0, "afternoon": 1, "evening": 2, "night": 3}
@@ -108,7 +106,8 @@ def today_view(profile: Profile = Depends(owned_profile), db: Session = Depends(
                       "subtitle": f"{act['counted_minutes']} of {act['target_minutes']:g} minutes this week",
                       "done": moved})
     for plan in db.scalars(select(RecoveryPlan).where(RecoveryPlan.profile_id == profile.id,
-                                                      RecoveryPlan.status == "active")):
+                                                      RecoveryPlan.status == "active")
+                           .options(selectinload(RecoveryPlan.steps), selectinload(RecoveryPlan.pain_logs))):
         day_no = (today - plan.starts_on).days + 1
         if 1 <= day_no <= plan.days:
             confirmed = [s for s in plan.steps if s.confirmed]

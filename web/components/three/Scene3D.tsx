@@ -133,6 +133,13 @@ export function useScene3D<H extends SceneHandle>(
           return;
         }
         made = h;
+        // The browser can take the graphics away (too many tabs, sleep): show the flat version instead.
+        el.querySelector("canvas")?.addEventListener("webglcontextlost", () => {
+          if (off) return;
+          made = null;
+          h.dispose();
+          setResult({ key, handle: null, ok: false });
+        });
         setResult({ key, handle: h, ok: true });
       } catch (err) {
         console.warn("3D view unavailable, showing the flat version", err);

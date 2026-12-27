@@ -8,14 +8,16 @@
  * anything else                     -> only the real API at NEXT_PUBLIC_API_URL. A failed request is
  *                                      shown as an error; it never falls back to sample data.
  */
-import { getSupabase } from "./supabase";
+import { clearCache } from "./cache";
+import { clearOutbox, outboxSize } from "./offline";
+import { loadSupabase, maybeSignedIn } from "./supabase";
 import type {
   AskAnswer,
   CareEvent,
   CatalogMarker,
   ConfirmRowInput,
   Dashboard,
-  Idrs,
+  Idrs, ResultScores,
   Medicine,
   NewProfile,
   Profile,
@@ -31,6 +33,8 @@ import type {
 
 export const USE_SAMPLE = process.env.NEXT_PUBLIC_USE_SAMPLE_DATA === "true";
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+/** An Edge Function normally runs near the visitor. Ours should run beside the database, which it asks many times. */
+const REGION: Record<string, string> = API_URL.includes(".supabase.co/") ? { "x-region": process.env.NEXT_PUBLIC_API_REGION || "eu-west-1" } : {};
 const TOKEN_KEY = "mycareos.token";
 const WAKE_AFTER_MS = 4000;
 
@@ -64,12 +68,13 @@ function setSlow(delta: number) {
 
 /* ---------- Sign-in token ---------- */
 export function setDemoToken(token: string | null) {
+  sessionStorage.removeItem(PROFILES_KEY); // it may belong to someone else's sign-in
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
 }
 
 export async function getToken(): Promise<string | null> {
-  const sb = getSupabase();
+  const sb = maybeSignedIn() ? await loadSupabase() : null;
   if (sb) {
     const { data } = await sb.auth.getSession();
     if (data.session) return data.session.access_token;
@@ -82,11 +87,28 @@ export async function hasSession(): Promise<boolean> {
   return Boolean(await getToken());
 }
 
-export async function signOut() {
+/** Where the emergency card is kept when someone saves it to this phone. */
+export const CARD_KEY = "mycareos.card";
+/** The list of people, kept until the tab closes so a reload shows the page at once. */
+export const PROFILES_KEY = "mycareos.profiles";
+/** Sets finished in a workout that is not saved yet, so a reload does not lose them. */
+export const WORKOUT_KEY = "mycareos.workout";
+
+/** Signs out and removes health details kept on this device. False if the person chose to stay signed in. */
+export async function signOut(): Promise<boolean> {
+  const waiting = outboxSize();
+  if (waiting && !window.confirm(`${waiting === 1 ? "1 log has" : `${waiting} logs have`} not been sent yet. Signing out deletes ${waiting === 1 ? "it" : "them"} from this device.`)) return false;
+  clearOutbox();
+  clearCache();
+  Object.keys(sessionStorage).filter((k) => k.startsWith("mycareos.risk.")).forEach((k) => sessionStorage.removeItem(k));
   setDemoToken(null);
   localStorage.removeItem("mycareos.profile");
-  const sb = getSupabase();
+  localStorage.removeItem(CARD_KEY);
+  localStorage.removeItem(WORKOUT_KEY);
+  sessionStorage.removeItem(PROFILES_KEY);
+  const sb = maybeSignedIn() ? await loadSupabase() : null;
   if (sb) await sb.auth.signOut();
+  return true;
 }
 
 /* ---------- Transport ---------- */
@@ -98,8 +120,8 @@ interface Options {
   blob?: boolean;
 }
 
-async function request<T>(path: string, opts: Options = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+export async function request<T>(path: string, opts: Options = {}): Promise<T> {
+  const headers: Record<string, string> = { ...REGION };
   if (opts.auth !== false) {
     const token = await getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -171,6 +193,7 @@ export interface Client {
   alerts(pid: string): Promise<{ alerts: Alert[] }>;
   ask(pid: string, question: string): Promise<AskAnswer>;
   idrs(pid: string, q: { waist_cm: number; activity: "both" | "either" | "neither"; parents_with_diabetes: number }): Promise<Idrs>;
+  resultScores(pid: string): Promise<ResultScores>;
   summaryPdf(pid: string): Promise<Blob>;
   createShare(pid: string, body: { days: number; consent: boolean }): Promise<Share>;
   listShares(pid: string): Promise<Share[]>;
@@ -211,6 +234,7 @@ const http: Client = {
   addEvent: (pid, body) => request(`${p(pid)}/events`, { method: "POST", body }),
   alerts: (pid) => request(`${p(pid)}/alerts`),
   ask: (pid, question) => request(`${p(pid)}/ask`, { method: "POST", body: { question } }),
+  resultScores: (pid) => request(`${p(pid)}/risk/scores`),
   idrs: (pid, q) =>
     request(`${p(pid)}/risk/idrs?waist_cm=${q.waist_cm}&activity=${q.activity}&parents_with_diabetes=${q.parents_with_diabetes}`),
   summaryPdf: (pid) => request(`${p(pid)}/summary.pdf`, { blob: true }),

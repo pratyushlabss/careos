@@ -8,28 +8,38 @@ import { ProfileProvider, useProfile } from "@/lib/profile";
 import { supabaseEnabled } from "@/lib/supabase";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { BottomNav, SideNav } from "@/components/layout/Nav";
+import { BottomNav, HOVER, SIDE_ROW, SideNav, TopBar } from "@/components/layout/Nav";
 import { ErrorState, Loading, WakingBanner } from "@/components/ui/States";
 import { Disclaimer, Notice, SampleBadge, Sheet } from "@/components/ui";
+import { OutboxSync } from "@/components/ui/Panels";
+import { SearchLauncher } from "@/features/search/SearchLauncher";
+import { useAlertCount } from "@/features/search/useAlertCount";
 import { RouteTransition } from "@/components/layout/RouteTransition";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ProfileProvider>
+      <Shell>{children}</Shell>
+    </ProfileProvider>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const alerts = useAlertCount();
+  return (
+    <>
       <a href="#main" className="sr-only z-50 rounded-card bg-primary px-4 py-3 text-ground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>
       <WakingBanner />
       <div className="flex min-h-dvh">
-        <SideNav footer={<ShellFooter />} />
+        <SideNav footer={<ShellFooter />} badge={USE_SAMPLE ? <SampleBadge /> : null} alerts={alerts} />
         <div className="flex min-w-0 flex-1 flex-col">
-          {USE_SAMPLE ? (
-            <div className="no-print flex justify-end px-4 pt-3 wide:hidden">
-              <SampleBadge />
-            </div>
-          ) : null}
-          <main id="main" className="mx-auto flex w-full max-w-page flex-1 flex-col px-4 pb-10 pt-4 wide:px-12 wide:pb-12 wide:pt-10">
+          <TopBar badge={USE_SAMPLE ? <SampleBadge /> : null} />
+          {/* While a skeleton shows, main fills the window, so the footer is not seen moving when the content arrives. */}
+          <main id="main" tabIndex={-1} className="mx-auto flex w-full max-w-page flex-1 flex-col px-4 pb-10 pt-4 outline-none has-[.animate-shimmer]:min-h-dvh wide:px-12 wide:pb-12 wide:pt-10">
             <Gate>
+              <OutboxSync />
               <RouteTransition>{children}</RouteTransition>
             </Gate>
           </main>
@@ -38,28 +48,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           </footer>
         </div>
       </div>
-      <BottomNav />
-    </ProfileProvider>
+      <BottomNav alerts={alerts} />
+      <SearchLauncher />
+    </>
   );
 }
 
 function ShellFooter() {
   const router = useRouter();
   return (
-    <div className="flex flex-col gap-3 px-3">
-      {USE_SAMPLE ? <SampleBadge className="self-start" /> : null}
-      <button
-        type="button"
-        onClick={async () => {
-          await signOut();
-          router.push("/");
-        }}
-        className="flex min-h-11 items-center gap-3 rounded-card text-small text-muted hover:text-ink"
-      >
-        <Icon name="signout" size={20} />
-        {USE_SAMPLE ? "Back to the start" : "Sign out"}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={async () => {
+        if (await signOut()) router.push("/");
+      }}
+      className={`${SIDE_ROW} text-shell-soft hover:text-shell-ink ${HOVER}`}
+    >
+      <Icon name="signout" size={20} />
+      {USE_SAMPLE ? "Back to the start" : "Sign out"}
+    </button>
   );
 }
 

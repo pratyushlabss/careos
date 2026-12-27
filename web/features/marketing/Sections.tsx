@@ -1,14 +1,79 @@
-import type { ReactNode } from "react";
-import { Icon } from "@/components/ui/Icon";
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MarkerRow } from "@/components/health/MarkerRow";
 import { StatusLabel } from "@/components/health/StatusLabel";
+import { BodyScene } from "@/components/three/Scenes";
+import { Chips } from "@/components/ui";
+import type { BodyRow } from "@/lib/three/v2/body";
 
 /**
- * Marketing sections below the 3D story (Figma 5:166): How it works, Safety, For doctors, Closing, Footer.
+ * Marketing sections below the 3D story (MyCareOS v2, Figma 5:166): Try it, How it works, Safety, Closing, Footer.
  * The small previews are real app components with the made-up sample person's values. Nothing here
  * is a review, a user number or a medical claim.
  */
 const WRAP = "mx-auto w-full max-w-[1240px] px-5 wide:px-12";
+
+/** The sample person's results, as pins on their ranges (0 to 1). Vitamins has none yet, as in the design. */
+const AREAS = ["Diabetes", "Heart", "Blood", "Vitamins"];
+const ROWS: BodyRow[] = [
+  { name: "HbA1c", area: "Diabetes", status: "bo", at: 0.727, from: 0, to: 0.455, edge: 0.818 },
+  { name: "Fasting glucose", area: "Diabetes", status: "in", at: 0.45, from: 0.125, to: 0.4875, edge: 0.8125 },
+  { name: "LDL", area: "Heart", status: "in", at: 0.329, from: 0, to: 0.459, edge: 0.812 },
+  { name: "Haemoglobin", area: "Blood", status: "out", at: 0.233, from: 0.333, to: 0.833, edge: 0 },
+];
+const SAID: Record<string, { text: string; status: "in_range" | "borderline" | "out_of_range" } | null> = {
+  "": { text: "Haemoglobin is low at 11.4 g/dL, and HbA1c is rising. Contact a doctor about both.", status: "out_of_range" },
+  Diabetes: { text: "HbA1c is 6.2%, up 0.3 since June. Fasting glucose is 96 mg/dL, in range.", status: "borderline" },
+  Heart: { text: "LDL cholesterol is 118 mg/dL, down 9 since June.", status: "in_range" },
+  Blood: { text: "Haemoglobin is 11.4 g/dL. Normal is 12 to 15 g/dL.", status: "out_of_range" },
+  Vitamins: null,
+};
+
+/** Mounts its children once they are close to the screen, so a second 3D scene never slows the first view. */
+function WhenNear({ children, className }: { children: ReactNode; className: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: "400px" });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={className}>
+      {near ? children : null}
+    </div>
+  );
+}
+
+export function TryIt({ cta }: { cta: ReactNode }) {
+  const [area, setArea] = useState("");
+  const said = SAID[area];
+  return (
+    <section id="try" aria-labelledby="try-h" className="bg-ground py-16 wide:pt-24 wide:pb-8">
+      <div className={`${WRAP} flex flex-col gap-6`}>
+        <div className="flex flex-col gap-2">
+          <h2 id="try-h" className="text-h1 wide:text-h1-lg">
+            Try it with Asha&rsquo;s results
+          </h2>
+          <p className="text-body">Asha is made up. Pick a part of the figure, or open the demo to use every screen.</p>
+        </div>
+        <WhenNear className="min-h-[560px] rounded-panel bg-mist wide:min-h-[500px]">
+          <BodyScene names={AREAS} rows={ROWS} area={area} only="" onPick={(a) => setArea((x) => (x === a ? "" : a))} text="A figure linked to four glass layers, one for each body area. Pins show where each result sits on its range. The buttons below choose an area." />
+        </WhenNear>
+        <Chips label="Body area" value={area} onChange={setArea} options={[{ value: "", label: "All areas" }, ...AREAS.map((a) => ({ value: a, label: a }))]} />
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-panel bg-lavender p-5 wide:p-6">
+          <p role="status" className="flex min-w-0 flex-1 basis-[280px] flex-col items-start gap-2 text-body font-semibold">
+            {said ? <StatusLabel status={said.status} /> : null}
+            {said ? said.text : "No results yet for this area."}
+          </p>
+          {cta}
+        </div>
+        <p className="text-small text-muted">The figure is a menu. It doesn&rsquo;t show where a problem is. Drag to turn it.</p>
+      </div>
+    </section>
+  );
+}
 
 export function HowItWorks() {
   return (
@@ -65,8 +130,8 @@ export function HowItWorks() {
 
 function Step({ title, text, preview }: { title: string; text: string; preview: ReactNode }) {
   return (
-    <li className="flex flex-col gap-4">
-      <div className="flex min-h-[200px] items-center rounded-panel bg-tint p-6" aria-hidden>
+    <li className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-h-[200px] items-center rounded-panel bg-tint p-4 min-[360px]:p-6" aria-hidden>
         {preview}
       </div>
       <h3 className="text-h2">{title}</h3>
@@ -77,7 +142,7 @@ function Step({ title, text, preview }: { title: string; text: string; preview: 
 
 const SAFETY = [
   { title: "No guesses about your health", text: "Alerts come only from written medical limits, never from an AI model." },
-  { title: "Every answer shows its source", text: "Tap any answer to open the lab report it came from." },
+  { title: "Every answer shows its source", text: "Each one names the lab reports it used, so you can check them." },
   { title: "Your data stays yours", text: "Share for 1 to 30 days, turn a link off at any time, or delete everything." },
 ];
 
@@ -101,82 +166,12 @@ export function Safety() {
   );
 }
 
-export function ForDoctors({ cta }: { cta: ReactNode }) {
-  return (
-    <section id="doctors" aria-labelledby="doctors-h" className="overflow-hidden bg-tint pt-16 wide:pt-24">
-      <div className={`${WRAP} grid gap-12 wide:grid-cols-[minmax(0,400px)_minmax(0,1fr)]`}>
-        <div className="flex flex-col gap-5 pb-4 wide:pb-24">
-          <h2 id="doctors-h" className="text-h1 wide:text-h1-lg">
-            Walk in with one clear page
-          </h2>
-          <p className="text-body">
-            Your doctor opens a link and sees what needs attention first, then every other result and your medicines. No login, no app.
-          </p>
-          <div>{cta}</div>
-        </div>
-        <div className="grid items-end gap-6 sm:grid-cols-2" aria-hidden>
-          <PhonePreview />
-          <DoctorPreview />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function PhonePreview() {
-  return (
-    <div className="h-[420px] overflow-hidden rounded-t-panel border-x-2 border-t-2 border-ink bg-ground px-4 pt-5">
-      <div className="flex items-center justify-between">
-        <span className="text-h2">Asha&rsquo;s results</span>
-        <span className="rounded-chip bg-tint px-3 py-1 text-small text-primary">Switch</span>
-      </div>
-      <div className="mt-4 flex gap-2 rounded-card bg-warn-tint p-3">
-        <Icon name="alert" size={20} className="text-warn" />
-        <div className="flex flex-col">
-          <span className="text-small font-semibold">Haemoglobin is low</span>
-          <span className="text-small">HbA1c is also rising. Contact your doctor about both.</span>
-        </div>
-      </div>
-      <h3 className="mt-4 text-body font-semibold">Diabetes</h3>
-      <MarkerRow code="hba1c" name="HbA1c" value={6.2} unit="%" low={4} high={5.6} status="borderline" note="Up 0.3 since June" />
-      <MarkerRow code="glucose_fasting" name="Fasting glucose" value={96} unit="mg/dL" low={70} high={99} status="in_range" note="Little change" />
-    </div>
-  );
-}
-
-function DoctorPreview() {
-  return (
-    <div className="h-[460px] overflow-hidden rounded-t-panel bg-ground">
-      <div className="bg-primary-deep px-4 py-4 text-ground">
-        <div className="text-body font-semibold">Asha Raman, female, 52</div>
-        <div className="text-small opacity-85">Shared by the patient. Read only.</div>
-      </div>
-      <div className="px-4 pt-3">
-        <h3 className="text-body font-semibold">Needs attention</h3>
-        <MarkerRow code="haemoglobin" name="Haemoglobin" value={11.4} unit="g/dL" low={12} high={15} status="out_of_range" note="Was 12.1 in June" />
-        <h3 className="pt-3 text-body font-semibold">Other results</h3>
-        {[
-          ["LDL", "118 mg/dL"],
-          ["Fasting glucose", "96 mg/dL"],
-          ["Creatinine", "0.8 mg/dL"],
-        ].map(([n, v]) => (
-          <div key={n} className="flex items-center justify-between gap-3 border-b border-line py-2 text-small">
-            <span className="flex-1">{n}</span>
-            <span className="font-semibold">{v}</span>
-            <StatusLabel status="in_range" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function Closing({ cta }: { cta: ReactNode }) {
   return (
     <section aria-labelledby="closing-h" className="bg-lavender py-12">
       <div className={`${WRAP} flex flex-col items-start justify-between gap-6 wide:flex-row wide:items-center`}>
         <h2 id="closing-h" className="text-h1">
-          See three years of results on one page
+          Walk into your next visit with one clear page
         </h2>
         {cta}
       </div>

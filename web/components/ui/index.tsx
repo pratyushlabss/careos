@@ -96,7 +96,7 @@ export function ListRow({
           {inner}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={`${cls} w-full hover:bg-tint active:bg-lavender`}>
+        <button type="button" onClick={onClick} className={`${cls} w-[calc(100%+24px)] hover:bg-tint active:bg-lavender`}>
           {inner}
         </button>
       ) : (
@@ -112,14 +112,18 @@ export function Chips<T extends string>({
   options,
   value,
   onChange,
+  look = "chips",
   className = "",
 }: {
   label: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  /** "segment" is the v2 filter: one tinted bar with the choice raised. For short, fixed sets. */
+  look?: "chips" | "segment";
   className?: string;
 }) {
+  const segment = look === "segment";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const move = (i: number) => {
     const n = (i + options.length) % options.length;
@@ -127,7 +131,7 @@ export function Chips<T extends string>({
     refs.current[n]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} className={`flex gap-2 ${className.includes("flex-nowrap") ? "" : "flex-wrap"} ${className}`}>
+    <div role="radiogroup" aria-label={label} className={`flex ${segment ? "w-fit max-w-full overflow-x-auto rounded-card bg-tint p-1 [scrollbar-width:none]" : `gap-2 ${className.includes("flex-nowrap") ? "" : "flex-wrap"}`} ${className}`}>
       {options.map((o, i) => {
         const on = o.value === value;
         return (
@@ -150,8 +154,8 @@ export function Chips<T extends string>({
                 move(i - 1);
               }
             }}
-            className={`min-h-11 shrink-0 whitespace-nowrap rounded-card px-3.5 text-small transition-colors ${
-              on ? "bg-primary text-ground" : "bg-tint text-primary hover:bg-lavender active:bg-lavender active:inset-shadow-pressed"
+            className={`min-h-11 shrink-0 whitespace-nowrap px-3.5 text-small transition-colors ${segment ? "rounded-chip font-semibold focus-visible:-outline-offset-3" : "rounded-card"} ${
+              segment ? (on ? "bg-ground text-ink ring-1 ring-line" : "text-primary hover:bg-lavender") : on ? "bg-primary text-ground" : "bg-tint text-primary hover:bg-lavender active:bg-lavender active:inset-shadow-pressed"
             }`}
           >
             {o.label}

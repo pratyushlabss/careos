@@ -118,6 +118,21 @@ export default function SharedPage() {
             )}
           </section>
 
+          {s.questions?.length ? (
+            <section aria-labelledby="ask-h">
+              <h2 id="ask-h" className="text-h2">
+                Questions from the patient
+              </h2>
+              <ol className="mt-1 flex list-decimal flex-col gap-2 pl-5 text-body">
+                {s.questions.map((q, i) => (
+                  <li key={i} className="pl-1 [overflow-wrap:anywhere]">
+                    {q}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           <section aria-labelledby="med-h">
             <h2 id="med-h" className="text-h2">
               Medicines

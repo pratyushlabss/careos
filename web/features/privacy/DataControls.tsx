@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, errorText, signOut, USE_SAMPLE } from "@/lib/api";
+import { clearOutbox } from "@/lib/offline";
 import { todayIso } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -64,6 +65,7 @@ export function DataControls() {
             setErr(null);
             try {
               await api.deleteData();
+              clearOutbox();
               await signOut();
               router.push("/?deleted=1");
             } catch (e) {

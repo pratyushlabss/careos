@@ -384,6 +384,16 @@ def test_ticked_warning_sign_calls_clinic(client, user_a):
 
 
 # Check-ups, visits, emergency card ---------------------------------------------------------------------------
+def test_check_ups_lists_every_future_reminder_soonest_first(client, user_a):
+    h, (asha, _) = user_a
+    for title, days in (("Far reminder", 400), ("Near reminder", 30)):
+        due = (local_today() + timedelta(days=days)).isoformat()
+        assert client.post(f"{p(asha)}/reminders", headers=h, json={"title": title, "due_on": due}).status_code == 201
+    up = client.get(f"{p(asha)}/check-ups", headers=h).json()["upcoming"]
+    assert {"Far reminder", "Near reminder"} <= {x["title"] for x in up}
+    assert [x["due_on"] for x in up] == sorted(x["due_on"] for x in up)
+
+
 def test_check_ups(client, user_a):
     h, (asha, _) = user_a
     c = client.get(f"{p(asha)}/check-ups", headers=h).json()

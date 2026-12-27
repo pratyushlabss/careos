@@ -12,13 +12,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .catalog import MARKERS
 from .guidance import bp_urgent, ref, spo2_urgent
 from .models import Profile, Reminder, Result, Vital, aware, now
-from .services import by_marker, confirmed_results
+from .services import by_marker, confirmed_results, latest_vital, reminders_of
 from .standardise import fmt, is_critical
 
 URGENT_TAIL = "If you feel unwell, call 112 (India) or 000 (Australia)."
@@ -107,7 +106,5 @@ def sort_alerts(alerts: list[dict]) -> list[dict]:
 def alerts_for(db: Session, profile: Profile, today: date | None = None) -> list[dict]:
     today = today or date.today()
     series = by_marker(confirmed_results(db, profile.id))
-    latest_vital = db.scalar(select(Vital).where(Vital.profile_id == profile.id)
-                             .order_by(Vital.taken_at.desc()).limit(1))
-    reminders = list(db.scalars(select(Reminder).where(Reminder.profile_id == profile.id)))
-    return sort_alerts(result_alerts(series, today) + vital_alerts(latest_vital) + reminder_alerts(reminders, today))
+    return sort_alerts(result_alerts(series, today) + vital_alerts(latest_vital(db, profile.id))
+                       + reminder_alerts(reminders_of(db, profile.id), today))
